@@ -121,8 +121,9 @@ test("translations use the same text scale as their corresponding body", () => {
   );
 });
 
-test("the source URL always stays on one line", () => {
-  assert.match(css, /\.tweet-original-url\s*{[^}]*white-space:\s*nowrap/s);
+test("the full source URL can wrap inside a narrow card", () => {
+  assert.match(css, /\.tweet-original-url\s*{[^}]*white-space:\s*normal/s);
+  assert.match(css, /\.tweet-original-url\s*{[^}]*overflow-wrap:\s*anywhere/s);
   assert.match(css, /\.tweet-original-url\s*{[^}]*font-size:\s*11px/s);
   assert.doesNotMatch(
     css,
