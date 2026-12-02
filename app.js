@@ -1,22 +1,22 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=ordered-save-20261203";
-import { planTargetPages } from "./src/capture/pages.js?v=ordered-save-20261203";
+} from "./src/capture.js?v=ordered-zip-20261203";
+import { planTargetPages } from "./src/capture/pages.js?v=ordered-zip-20261203";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=ordered-save-20261203";
-import { getElements } from "./src/app/elements.js?v=ordered-save-20261203";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=ordered-save-20261203";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=ordered-save-20261203";
-import { createInitialState } from "./src/domain/tweet-model.js?v=ordered-save-20261203";
+} from "./src/app/chips.js?v=ordered-zip-20261203";
+import { getElements } from "./src/app/elements.js?v=ordered-zip-20261203";
+import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=ordered-zip-20261203";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=ordered-zip-20261203";
+import { createInitialState } from "./src/domain/tweet-model.js?v=ordered-zip-20261203";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=ordered-save-20261203";
-import { createRenderer } from "./src/render.js?v=ordered-save-20261203";
+} from "./src/media.js?v=ordered-zip-20261203";
+import { createRenderer } from "./src/render.js?v=ordered-zip-20261203";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -516,11 +516,9 @@ import { createRenderer } from "./src/render.js?v=ordered-save-20261203";
       return runCapture([elements.captureArea]);
     }
 
-    const destination =
-      typeof window.showDirectoryPicker === "function" ? "폴더" : "ZIP";
-    elements.saveEachBtn.textContent = `글마다 따로 저장 (${cards.length}장 · ${destination})`;
+    elements.saveEachBtn.textContent = `글마다 따로 저장 (${cards.length}장 · ZIP)`;
     elements.saveEachBtn.classList.toggle("hidden", !canSaveEach);
-    elements.saveSplitBtn.textContent = `길이에 맞춰 나눠 저장 (${splitPages.length}장 · ${destination})`;
+    elements.saveSplitBtn.textContent = `길이에 맞춰 나눠 저장 (${splitPages.length}장 · ZIP)`;
     elements.saveSplitBtn.classList.toggle("hidden", !canSplit);
     elements.saveChoiceHint.classList.toggle("hidden", !canSplit);
     elements.saveChoice.classList.remove("hidden");

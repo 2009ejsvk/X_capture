@@ -1,10 +1,10 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=ordered-save-20261203";
-import { createCaptureFilename } from "./capture/filename.js?v=ordered-save-20261203";
+} from "./domain/capture-settings.js?v=ordered-zip-20261203";
+import { createCaptureFilename } from "./capture/filename.js?v=ordered-zip-20261203";
 
-import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=ordered-save-20261203";
+import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=ordered-zip-20261203";
 
 let activeDownloadHref = "";
 
@@ -328,37 +328,6 @@ async function renderElementToBlob(
   return canvasToBlob(canvas, exportConfig);
 }
 
-async function pickBatchFolder() {
-  if (typeof window.showDirectoryPicker !== "function") return null;
-  let parent;
-  try {
-    parent = await window.showDirectoryPicker({
-      id: "x-capture",
-      mode: "readwrite",
-    });
-  } catch (error) {
-    if (error.name === "SecurityError" || error.name === "NotAllowedError")
-      return null;
-    throw error;
-  }
-  // Isolate each save, including simultaneous exports from other tabs.
-  return parent.getDirectoryHandle(`X Capture ${crypto.randomUUID()}`, {
-    create: true,
-  });
-}
-
-async function writeImage(folder, filename, blob) {
-  const file = await folder.getFileHandle(filename, { create: true });
-  try {
-    const stream = await file.createWritable();
-    await blob.stream().pipeTo(stream);
-  } catch (error) {
-    // The batch folder is new, so an uncommitted entry is ours to clean up.
-    await folder.removeEntry(filename).catch(() => {});
-    throw error;
-  }
-}
-
 /**
  * targets 를 각각 한 장씩 저장한다. 하나만 넘기면 기존의 한 장 저장과 같다.
  */
@@ -386,12 +355,9 @@ export async function captureElementsAsImages({
   }
   const isBatch = list.length > 1;
   const timestamp = Date.now();
-  let savedCount = 0;
 
   try {
     captureButton.disabled = true;
-    // Open the picker while the batch button's user activation is still available.
-    const folder = isBatch ? await pickBatchFolder() : null;
     setStatus("고해상도 이미지 생성 중...", "progress");
     await waitForDocumentVisible(setStatus);
     await waitForCaptureFonts();
@@ -421,21 +387,9 @@ export async function captureElementsAsImages({
         setStatus(`${extension.toUpperCase()} 파일을 저장했습니다.`, "success");
         return;
       }
-      if (folder) {
-        await writeImage(folder, filename, blob);
-        savedCount++;
-      } else {
-        entries.push({ name: filename, input: blob });
-      }
+      entries.push({ name: filename, input: blob });
     }
 
-    if (folder) {
-      setStatus(
-        `선택한 폴더 안의 ${folder.name}에 ${savedCount}장을 순서대로 저장했습니다.`,
-        "success",
-      );
-      return;
-    }
     const zip = await downloadZip(entries).blob();
     const filename = createCaptureFilename(filenameOptions, "zip", timestamp);
     await downloadBlob(zip, filename, { downloadFallbackLink, setStatus });
@@ -444,14 +398,7 @@ export async function captureElementsAsImages({
       "success",
     );
   } catch (error) {
-    if (error.name === "AbortError" && !savedCount) {
-      setStatus("저장을 취소했습니다.");
-      return;
-    }
-    const progress = savedCount
-      ? `${list.length}장 중 ${savedCount}장 저장 완료. `
-      : "";
-    setStatus(progress + describeCaptureError(error), "error");
+    setStatus(describeCaptureError(error), "error");
   } finally {
     captureButton.disabled = false;
   }

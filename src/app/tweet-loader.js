@@ -2,26 +2,26 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=ordered-save-20261203";
+} from "../domain/tweet-model.js?v=ordered-zip-20261203";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=ordered-save-20261203";
+} from "../media.js?v=ordered-zip-20261203";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=ordered-save-20261203";
+} from "../utils.js?v=ordered-zip-20261203";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=ordered-save-20261203";
+} from "../twitter-api.js?v=ordered-zip-20261203";
 
 async function normalizeReplyParents(replyParentMetas, options = {}) {
   return await Promise.all(

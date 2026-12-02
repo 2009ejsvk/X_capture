@@ -3,7 +3,7 @@ import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "./utils.js?v=ordered-save-20261203";
+} from "./utils.js?v=ordered-zip-20261203";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -14,22 +14,22 @@ import {
   normalizeExportFormat,
   normalizeExportScale,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=ordered-save-20261203";
+} from "./domain/capture-settings.js?v=ordered-zip-20261203";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=ordered-save-20261203";
+} from "./media.js?v=ordered-zip-20261203";
 import {
   formatQuoteText,
   normalizeQuoteTextMode,
-} from "./domain/tweet-model.js?v=ordered-save-20261203";
-import { createMediaSelector } from "./render/media-selector.js?v=ordered-save-20261203";
-import { populateTweetMedia } from "./render/media.js?v=ordered-save-20261203";
-import { createReplyTweetCard } from "./render/reply-card.js?v=ordered-save-20261203";
-import { resolveSourceMeta } from "./render/source-meta.js?v=ordered-save-20261203";
-import { renderTextWithLinks } from "./render/text.js?v=ordered-save-20261203";
+} from "./domain/tweet-model.js?v=ordered-zip-20261203";
+import { createMediaSelector } from "./render/media-selector.js?v=ordered-zip-20261203";
+import { populateTweetMedia } from "./render/media.js?v=ordered-zip-20261203";
+import { createReplyTweetCard } from "./render/reply-card.js?v=ordered-zip-20261203";
+import { resolveSourceMeta } from "./render/source-meta.js?v=ordered-zip-20261203";
+import { renderTextWithLinks } from "./render/text.js?v=ordered-zip-20261203";
 
 export function createRenderer(elements, state, options = {}) {
   // 편집 시트가 가리키는 글: "main", 이전 글의 stateIndex, 또는 null.
