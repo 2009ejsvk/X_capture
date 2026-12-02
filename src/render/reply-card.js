@@ -1,14 +1,14 @@
-import { getVisibleMediaSrcs } from "../media.js?v=media-row-20261203";
+import { getVisibleMediaSrcs } from "../media.js?v=photo-wrap-20261203";
 import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "../utils.js?v=media-row-20261203";
-import { createTweetActionItem } from "./action-item.js?v=media-row-20261203";
-import { populateTweetMedia } from "./media.js?v=media-row-20261203";
-import { resolveSourceMeta } from "./source-meta.js?v=media-row-20261203";
-import { renderTextWithLinks } from "./text.js?v=media-row-20261203";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=media-row-20261203";
+} from "../utils.js?v=photo-wrap-20261203";
+import { createTweetActionItem } from "./action-item.js?v=photo-wrap-20261203";
+import { populateTweetMedia } from "./media.js?v=photo-wrap-20261203";
+import { resolveSourceMeta } from "./source-meta.js?v=photo-wrap-20261203";
+import { renderTextWithLinks } from "./text.js?v=photo-wrap-20261203";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=photo-wrap-20261203";
 
 export function createReplyTweetCard(item, options) {
   const authorName = String((item && item.authorName) || "").trim();

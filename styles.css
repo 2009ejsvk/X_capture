@@ -1157,49 +1157,12 @@ textarea:focus-visible {
   border-radius: 16px;
 }
 
-.tweet-media[data-count="1"] {
-  grid-template-columns: 1fr;
-}
-
-.tweet-media[data-count="2"] {
-  grid-template-columns: 1fr 1fr;
-}
-
-.tweet-media[data-count="3"],
-.tweet-media[data-count="4"] {
-  grid-template-columns: 1fr 1fr;
-}
-
-.tweet-media[data-count="3"] .tweet-image:first-child {
-  grid-column: 1 / -1;
-}
-
 .tweet-image {
   width: 100%;
   display: block;
   border-radius: 0;
   border: 0;
   background: var(--media-bg);
-}
-
-.tweet-media[data-count="2"] .tweet-image,
-.tweet-media[data-count="3"] .tweet-image,
-.tweet-media[data-count="4"] .tweet-image {
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-}
-
-.tweet-media[data-layout="vertical"] {
-  grid-template-columns: 1fr;
-}
-
-.tweet-media[data-layout="vertical"] .tweet-image:first-child {
-  grid-column: auto;
-}
-
-.tweet-media[data-layout="vertical"] .tweet-image {
-  aspect-ratio: auto;
-  object-fit: contain;
 }
 
 .quote-card {
@@ -1361,32 +1324,6 @@ textarea:focus-visible {
   object-fit: contain;
   aspect-ratio: auto;
   background: var(--media-bg);
-}
-
-.quote-media[data-count="1"] {
-  grid-template-columns: 1fr;
-}
-
-.quote-media[data-count="2"],
-.quote-media[data-count="3"],
-.quote-media[data-count="4"] {
-  grid-template-columns: 1fr 1fr;
-}
-
-.quote-media[data-count="2"] .quote-image,
-.quote-media[data-count="3"] .quote-image,
-.quote-media[data-count="4"] .quote-image {
-  aspect-ratio: 1 / 1;
-  object-fit: cover;
-}
-
-.quote-media[data-layout="vertical"] {
-  grid-template-columns: 1fr;
-}
-
-.quote-media[data-layout="vertical"] .quote-image {
-  aspect-ratio: auto;
-  object-fit: contain;
 }
 
 .tweet-actions {
@@ -2325,43 +2262,63 @@ body.is-capturing-card .capture-reply-list .tweet-original-url {
   flex: 0 0 auto;
 }
 
-/* --- 이미지 5장 이상(최대 20장) ---
- * 1~4장 규칙은 그대로 두고, 나란히 배치일 때는 장수와 상관없이 두 칸
- * 정사각형으로 깔고 홀수면 첫 장을 한 줄 전체로 쓴다. */
-:is(.tweet-media, .quote-media)[data-layout="grid"] {
-  grid-template-columns: 1fr 1fr;
+.tweet-media,
+.quote-media {
+  min-width: 0;
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
 }
 
-.tweet-media[data-layout="grid"] .tweet-image,
-.quote-media[data-layout="grid"] .quote-image {
+.tweet-image,
+.quote-image {
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  justify-self: start;
+  align-self: start;
+}
+
+:is(.tweet-media, .quote-media)[data-layout="grid"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+:is(.tweet-media, .quote-media)[data-layout="grid"] > img {
+  width: 100%;
   aspect-ratio: 1 / 1;
   object-fit: cover;
 }
 
-.tweet-media[data-layout="grid"][data-odd="true"] .tweet-image:first-child,
-.quote-media[data-layout="grid"][data-odd="true"] .quote-image:first-child {
+:is(.tweet-media, .quote-media)[data-layout="grid"][data-odd="true"]
+  > img:first-child {
   grid-column: 1 / -1;
   aspect-ratio: 2 / 1;
 }
 
-:is(.tweet-media, .quote-media)[data-layout="row"] {
-  display: flex;
-  align-items: flex-start;
+:is(.tweet-media, .quote-media):is([data-layout="row"], [data-layout="five"]) {
   gap: 4px;
   border: 0;
   border-radius: 0;
 }
 
-/* 같은 높이에서의 원본 폭을 기준으로, 한 줄이 카드보다 길면 함께 축소한다. */
-:is(.tweet-media, .quote-media)[data-layout="row"]
-  > :is(.tweet-image, .quote-image) {
-  flex: 0 1 auto;
-  width: calc(644px * var(--media-ratio, 1));
+:is(.tweet-media, .quote-media):is([data-layout="row"], [data-layout="five"])
+  > img {
   min-width: 0;
-  height: auto;
-  aspect-ratio: auto;
   border: 0;
   border-radius: 8px;
+}
+
+:is(.tweet-media, .quote-media)[data-layout="five"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+:is(.tweet-media, .quote-media)[data-layout="row"] {
+  display: flex;
+  align-items: flex-start;
+}
+
+:is(.tweet-media, .quote-media)[data-layout="row"] > img {
+  flex: 0 1 auto;
+  width: calc(var(--media-row-height) * var(--media-ratio));
 }
 
 /* --- 긴 닉네임 · 아이디 ---

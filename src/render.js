@@ -3,7 +3,7 @@ import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "./utils.js?v=media-row-20261203";
+} from "./utils.js?v=photo-wrap-20261203";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -14,22 +14,22 @@ import {
   normalizeExportFormat,
   normalizeExportScale,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=media-row-20261203";
+} from "./domain/capture-settings.js?v=photo-wrap-20261203";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=media-row-20261203";
+} from "./media.js?v=photo-wrap-20261203";
 import {
   formatQuoteText,
   normalizeQuoteTextMode,
-} from "./domain/tweet-model.js?v=media-row-20261203";
-import { createMediaSelector } from "./render/media-selector.js?v=media-row-20261203";
-import { populateTweetMedia } from "./render/media.js?v=media-row-20261203";
-import { createReplyTweetCard } from "./render/reply-card.js?v=media-row-20261203";
-import { resolveSourceMeta } from "./render/source-meta.js?v=media-row-20261203";
-import { renderTextWithLinks } from "./render/text.js?v=media-row-20261203";
+} from "./domain/tweet-model.js?v=photo-wrap-20261203";
+import { createMediaSelector } from "./render/media-selector.js?v=photo-wrap-20261203";
+import { populateTweetMedia } from "./render/media.js?v=photo-wrap-20261203";
+import { createReplyTweetCard } from "./render/reply-card.js?v=photo-wrap-20261203";
+import { resolveSourceMeta } from "./render/source-meta.js?v=photo-wrap-20261203";
+import { renderTextWithLinks } from "./render/text.js?v=photo-wrap-20261203";
 
 export function createRenderer(elements, state, options = {}) {
   // 편집 시트가 가리키는 글: "main", 이전 글의 stateIndex, 또는 null.
@@ -339,6 +339,7 @@ export function createRenderer(elements, state, options = {}) {
         full: true,
         options: [
           { value: "row", text: "가로 한 줄" },
+          { value: "five", text: "5장씩 줄바꿈" },
           { value: "vertical", text: "세로" },
           { value: "grid", text: "두 칸 격자" },
         ],

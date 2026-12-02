@@ -1,9 +1,9 @@
-import { fetchWithTimeout } from "./services/http.js?v=media-row-20261203";
+import { fetchWithTimeout } from "./services/http.js?v=photo-wrap-20261203";
 
 const imageSourceCache = new Map();
 
 export function normalizeMediaLayout(layout) {
-  return layout === "grid" || layout === "vertical" ? layout : "row";
+  return ["grid", "vertical", "five"].includes(layout) ? layout : "row";
 }
 
 export function normalizeMediaItems(items) {

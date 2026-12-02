@@ -31,7 +31,7 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/complete/WantedSansVariable.css"
     />
-    <link rel="stylesheet" href="./styles.css?v=media-row-20261203" />
+    <link rel="stylesheet" href="./styles.css?v=photo-wrap-20261203" />
   </head>
   <body>
     <main class="app-shell">
@@ -212,6 +212,7 @@
                           <label for="quoteMediaLayout">이미지 배치</label>
                           <select id="quoteMediaLayout">
                             <option value="row" selected>가로 한 줄</option>
+                            <option value="five">5장씩 줄바꿈</option>
                             <option value="vertical">세로</option>
                             <option value="grid">두 칸 격자</option>
                           </select>
@@ -369,6 +370,7 @@
                 <label for="mediaLayout">이미지 배치</label>
                 <select id="mediaLayout">
                   <option value="row" selected>가로 한 줄</option>
+                  <option value="five">5장씩 줄바꿈</option>
                   <option value="vertical">세로</option>
                   <option value="grid">두 칸 격자</option>
                 </select>
@@ -770,6 +772,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=media-row-20261203"></script>
+    <script type="module" src="./app.js?v=photo-wrap-20261203"></script>
   </body>
 </html>

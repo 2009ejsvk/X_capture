@@ -1,4 +1,4 @@
-import { getVisibleMediaSrcs } from "../media.js?v=media-row-20261203";
+import { getVisibleMediaSrcs } from "../media.js?v=photo-wrap-20261203";
 
 export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.innerHTML = "";
@@ -18,16 +18,26 @@ export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.dataset.odd = String(normalizedMedia.length % 2 === 1);
   container.classList.remove("hidden");
 
+  const inRow = container.dataset.layout === "row";
+  let shortestHeight = Infinity;
+  container.style.removeProperty("--media-row-height");
+
   normalizedMedia.forEach((src, index) => {
     const image = document.createElement("img");
     image.className = "tweet-image";
     image.alt = `${altPrefix} ${index + 1}`;
-    const inRow = container.dataset.layout === "row";
     image.loading = inRow || index === 0 ? "eager" : "lazy";
     if (inRow) {
       image.addEventListener(
         "load",
         () => {
+          if (image.parentElement !== container || !image.naturalHeight) return;
+          // Align the row at the shortest source height so no photo is enlarged.
+          shortestHeight = Math.min(shortestHeight, image.naturalHeight);
+          container.style.setProperty(
+            "--media-row-height",
+            `${shortestHeight}px`,
+          );
           image.style.setProperty(
             "--media-ratio",
             String(image.naturalWidth / image.naturalHeight),
