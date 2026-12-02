@@ -3,7 +3,7 @@ import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "./utils.js?v=image-downloads-20261203";
+} from "./utils.js?v=vertical-fill-20261203";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -14,22 +14,22 @@ import {
   normalizeExportFormat,
   normalizeExportScale,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=image-downloads-20261203";
+} from "./domain/capture-settings.js?v=vertical-fill-20261203";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=image-downloads-20261203";
+} from "./media.js?v=vertical-fill-20261203";
 import {
   formatQuoteText,
   normalizeQuoteTextMode,
-} from "./domain/tweet-model.js?v=image-downloads-20261203";
-import { createMediaSelector } from "./render/media-selector.js?v=image-downloads-20261203";
-import { populateTweetMedia } from "./render/media.js?v=image-downloads-20261203";
-import { createReplyTweetCard } from "./render/reply-card.js?v=image-downloads-20261203";
-import { resolveSourceMeta } from "./render/source-meta.js?v=image-downloads-20261203";
-import { renderTextWithLinks } from "./render/text.js?v=image-downloads-20261203";
+} from "./domain/tweet-model.js?v=vertical-fill-20261203";
+import { createMediaSelector } from "./render/media-selector.js?v=vertical-fill-20261203";
+import { populateTweetMedia } from "./render/media.js?v=vertical-fill-20261203";
+import { createReplyTweetCard } from "./render/reply-card.js?v=vertical-fill-20261203";
+import { resolveSourceMeta } from "./render/source-meta.js?v=vertical-fill-20261203";
+import { renderTextWithLinks } from "./render/text.js?v=vertical-fill-20261203";
 
 export function createRenderer(elements, state, options = {}) {
   // 편집 시트가 가리키는 글: "main", 이전 글의 stateIndex, 또는 null.
@@ -338,9 +338,9 @@ export function createRenderer(elements, state, options = {}) {
         type: "select",
         full: true,
         options: [
+          { value: "vertical", text: "세로" },
           { value: "row", text: "가로 한 줄" },
           { value: "five", text: "5장씩 줄바꿈" },
-          { value: "vertical", text: "세로" },
           { value: "grid", text: "두 칸 격자" },
         ],
       });

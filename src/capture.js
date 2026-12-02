@@ -1,11 +1,11 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=image-downloads-20261203";
-import { createCaptureFilename } from "./capture/filename.js?v=image-downloads-20261203";
+} from "./domain/capture-settings.js?v=vertical-fill-20261203";
+import { createCaptureFilename } from "./capture/filename.js?v=vertical-fill-20261203";
 
-import { showImageDownloads } from "./capture/batch.js?v=image-downloads-20261203";
-import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=image-downloads-20261203";
+import { showImageDownloads } from "./capture/batch.js?v=vertical-fill-20261203";
+import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=vertical-fill-20261203";
 
 let activeDownloadHref = "";
 

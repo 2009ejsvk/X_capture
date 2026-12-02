@@ -1,22 +1,23 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=image-downloads-20261203";
-import { planTargetPages } from "./src/capture/pages.js?v=image-downloads-20261203";
+} from "./src/capture.js?v=vertical-fill-20261203";
+import { planTargetPages } from "./src/capture/pages.js?v=vertical-fill-20261203";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=image-downloads-20261203";
-import { getElements } from "./src/app/elements.js?v=image-downloads-20261203";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=image-downloads-20261203";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=image-downloads-20261203";
-import { createInitialState } from "./src/domain/tweet-model.js?v=image-downloads-20261203";
+} from "./src/app/chips.js?v=vertical-fill-20261203";
+import { getElements } from "./src/app/elements.js?v=vertical-fill-20261203";
+import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=vertical-fill-20261203";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=vertical-fill-20261203";
+import { createInitialState } from "./src/domain/tweet-model.js?v=vertical-fill-20261203";
 import {
+  DEFAULT_MEDIA_LAYOUT,
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=image-downloads-20261203";
-import { createRenderer } from "./src/render.js?v=image-downloads-20261203";
+} from "./src/media.js?v=vertical-fill-20261203";
+import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -326,6 +327,15 @@ import { createRenderer } from "./src/render.js?v=image-downloads-20261203";
         return;
       }
 
+      const statusId = /\/status\/(\d+)/i;
+      const previousId = state.sourceUrl?.match(statusId)?.[1];
+      if (
+        !previousId ||
+        previousId !== result.patch.sourceUrl?.match(statusId)?.[1]
+      ) {
+        state.mediaLayout = DEFAULT_MEDIA_LAYOUT;
+        state.quoteMediaLayout = DEFAULT_MEDIA_LAYOUT;
+      }
       Object.assign(state, result.patch);
       elements.tweetUrl.blur();
       renderer.setEditingTarget(null);

@@ -2286,6 +2286,14 @@ body.is-capturing-card .capture-reply-list .tweet-original-url {
   align-self: start;
 }
 
+:is(.tweet-media, .quote-media):is(
+    [data-layout="vertical"],
+    [data-layout="single"]
+  )
+  > img {
+  width: 100%;
+}
+
 :is(.tweet-media, .quote-media)[data-layout="grid"] {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }

@@ -1,4 +1,4 @@
-import { getVisibleMediaSrcs } from "../media.js?v=image-downloads-20261203";
+import { getVisibleMediaSrcs } from "../media.js?v=vertical-fill-20261203";
 
 export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.innerHTML = "";

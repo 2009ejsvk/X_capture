@@ -1,9 +1,13 @@
-import { fetchWithTimeout } from "./services/http.js?v=image-downloads-20261203";
+import { fetchWithTimeout } from "./services/http.js?v=vertical-fill-20261203";
 
 const imageSourceCache = new Map();
 
+export const DEFAULT_MEDIA_LAYOUT = "vertical";
+
 export function normalizeMediaLayout(layout) {
-  return ["grid", "vertical", "five"].includes(layout) ? layout : "row";
+  return ["row", "grid", "five"].includes(layout)
+    ? layout
+    : DEFAULT_MEDIA_LAYOUT;
 }
 
 export function normalizeMediaItems(items) {

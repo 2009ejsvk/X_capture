@@ -2,12 +2,13 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=image-downloads-20261203";
+} from "../utils.js?v=vertical-fill-20261203";
 import {
+  DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=image-downloads-20261203";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=image-downloads-20261203";
+} from "../media.js?v=vertical-fill-20261203";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=vertical-fill-20261203";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
@@ -33,12 +34,12 @@ export function createInitialState() {
     showQuote: true,
     showQuoteMedia: true,
     quoteTextMode: "full",
-    quoteMediaLayout: "row",
+    quoteMediaLayout: DEFAULT_MEDIA_LAYOUT,
     tweetDate: currentDateTimeLabel(),
     tweetText: "캡처할 트윗 본문이 여기에 표시됩니다.",
     translationText: "",
     profileImageSrc: "",
-    mediaLayout: "row",
+    mediaLayout: DEFAULT_MEDIA_LAYOUT,
     imageDataUrls: [],
     ...createDefaultCaptureSettings(),
   };

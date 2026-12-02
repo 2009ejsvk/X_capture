@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=image-downloads-20261203";
+import { normalizeMediaItems } from "../media.js?v=vertical-fill-20261203";
 
 export function createMediaSelector(
   titleText,
