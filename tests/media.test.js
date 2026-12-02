@@ -18,6 +18,13 @@ test("normalizeMediaItems deduplicates and preserves visibility", () => {
   ]);
 });
 
+test("identical uploaded or converted photos remain separate attachments", () => {
+  const src = "data:image/png;base64,AAA=";
+  const items = [{ src, visible: false }, src, src];
+  assert.equal(normalizeMediaItems(items).length, 3);
+  assert.deepEqual(getVisibleMediaSrcs(items), [src, src]);
+});
+
 test("getVisibleMediaSrcs returns visible sources only", () => {
   const result = getVisibleMediaSrcs([
     { src: "a", visible: true },

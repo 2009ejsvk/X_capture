@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=split-save-20261115";
+import { normalizeMediaItems } from "../media.js?v=media-row-20261203";
 
 export function createMediaSelector(
   titleText,

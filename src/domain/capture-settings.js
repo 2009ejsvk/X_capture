@@ -1,6 +1,7 @@
 const STYLE_PRESETS = new Set(["classic", "translation", "media", "compact"]);
 const CAPTURE_FONT_SIZES = new Set(["small", "default", "large", "xlarge"]);
 const CAPTURE_FONT_FAMILIES = new Set([
+  "chirp",
   "system",
   "pretendard",
   "noto-sans",
@@ -63,7 +64,7 @@ export function normalizeCaptureFontSize(value) {
 
 export function normalizeCaptureFontFamily(value) {
   const family = String(value || "").trim();
-  return CAPTURE_FONT_FAMILIES.has(family) ? family : "suit-heavy";
+  return CAPTURE_FONT_FAMILIES.has(family) ? family : "chirp";
 }
 
 export function isGameCaptureFontFamily(value) {
@@ -122,7 +123,7 @@ export function createDefaultCaptureSettings() {
   return {
     stylePreset: "classic",
     captureFontSize: "xlarge",
-    captureFontFamily: "suit-heavy",
+    captureFontFamily: "chirp",
     captureGameFontScope: "emphasis",
     captureOutlineWidth: "0",
     captureOutlineColor: "#000000",

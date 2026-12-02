@@ -1,6 +1,10 @@
-import { fetchWithTimeout } from "./services/http.js?v=split-save-20261115";
+import { fetchWithTimeout } from "./services/http.js?v=media-row-20261203";
 
 const imageSourceCache = new Map();
+
+export function normalizeMediaLayout(layout) {
+  return layout === "grid" || layout === "vertical" ? layout : "row";
+}
 
 export function normalizeMediaItems(items) {
   const seen = new Set();
@@ -27,6 +31,8 @@ export function normalizeMediaItems(items) {
       };
     })
     .filter((item) => {
+      // Independent attachments can contain the same encoded pixels.
+      if (item?.src.startsWith("data:")) return true;
       if (!item || seen.has(item.src)) {
         return false;
       }

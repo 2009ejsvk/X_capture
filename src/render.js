@@ -3,7 +3,7 @@ import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "./utils.js?v=split-save-20261115";
+} from "./utils.js?v=media-row-20261203";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -14,21 +14,22 @@ import {
   normalizeExportFormat,
   normalizeExportScale,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=split-save-20261115";
+} from "./domain/capture-settings.js?v=media-row-20261203";
 import {
   MAX_MEDIA_ITEMS,
+  normalizeMediaLayout,
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=split-save-20261115";
+} from "./media.js?v=media-row-20261203";
 import {
   formatQuoteText,
   normalizeQuoteTextMode,
-} from "./domain/tweet-model.js?v=split-save-20261115";
-import { createMediaSelector } from "./render/media-selector.js?v=split-save-20261115";
-import { populateTweetMedia } from "./render/media.js?v=split-save-20261115";
-import { createReplyTweetCard } from "./render/reply-card.js?v=split-save-20261115";
-import { resolveSourceMeta } from "./render/source-meta.js?v=split-save-20261115";
-import { renderTextWithLinks } from "./render/text.js?v=split-save-20261115";
+} from "./domain/tweet-model.js?v=media-row-20261203";
+import { createMediaSelector } from "./render/media-selector.js?v=media-row-20261203";
+import { populateTweetMedia } from "./render/media.js?v=media-row-20261203";
+import { createReplyTweetCard } from "./render/reply-card.js?v=media-row-20261203";
+import { resolveSourceMeta } from "./render/source-meta.js?v=media-row-20261203";
+import { renderTextWithLinks } from "./render/text.js?v=media-row-20261203";
 
 export function createRenderer(elements, state, options = {}) {
   // 편집 시트가 가리키는 글: "main", 이전 글의 stateIndex, 또는 null.
@@ -337,8 +338,9 @@ export function createRenderer(elements, state, options = {}) {
         type: "select",
         full: true,
         options: [
+          { value: "row", text: "가로 한 줄" },
           { value: "vertical", text: "세로" },
-          { value: "grid", text: "나란히" },
+          { value: "grid", text: "두 칸 격자" },
         ],
       });
       editorItem.appendChild(fields);
@@ -724,7 +726,7 @@ export function createRenderer(elements, state, options = {}) {
 
         const card = createReplyTweetCard(item, {
           showReplyMedia,
-          mediaLayout: item.mediaLayout === "grid" ? "grid" : "vertical",
+          mediaLayout: normalizeMediaLayout(item.mediaLayout),
         });
         const currentHandle = handleKey(item.authorHandle);
         card.dataset.replyIndex = String(stateIndex);

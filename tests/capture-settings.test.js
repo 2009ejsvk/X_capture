@@ -61,7 +61,7 @@ test("normalizeCaptureSettings falls back to defaults", () => {
     {
       stylePreset: "classic",
       captureFontSize: "xlarge",
-      captureFontFamily: "suit-heavy",
+      captureFontFamily: "chirp",
       captureGameFontScope: "emphasis",
       captureOutlineWidth: "0",
       captureOutlineColor: "#000000",

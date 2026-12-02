@@ -15,10 +15,12 @@ test("createInitialState exposes the expected defaults", () => {
   assert.equal(state.authorName, "X User");
   assert.equal(state.authorHandle, "@x");
   assert.equal(state.showReply, true);
+  assert.equal(state.mediaLayout, "row");
+  assert.equal(state.quoteMediaLayout, "row");
   assert.equal(state.quoteTextMode, "full");
   assert.equal(state.stylePreset, "classic");
   assert.equal(state.captureFontSize, "xlarge");
-  assert.equal(state.captureFontFamily, "suit-heavy");
+  assert.equal(state.captureFontFamily, "chirp");
   assert.equal(state.captureGameFontScope, "emphasis");
   assert.equal(state.captureOutlineWidth, "0");
   assert.equal(state.captureOutlineColor, "#000000");
@@ -38,7 +40,7 @@ test("createReplyParentState normalizes reply fields", () => {
   assert.equal(reply.authorHandle, "@handle");
   assert.equal(reply.visible, true);
   assert.equal(reply.text, "hello");
-  assert.equal(reply.mediaLayout, "vertical");
+  assert.equal(reply.mediaLayout, "row");
   assert.deepEqual(reply.dataUrls, [
     { src: "a", visible: true },
     { src: "b", visible: false },

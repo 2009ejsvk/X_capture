@@ -1,4 +1,4 @@
-import { getVisibleMediaSrcs } from "../media.js?v=split-save-20261115";
+import { getVisibleMediaSrcs } from "../media.js?v=media-row-20261203";
 
 export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.innerHTML = "";
@@ -22,7 +22,20 @@ export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
     const image = document.createElement("img");
     image.className = "tweet-image";
     image.alt = `${altPrefix} ${index + 1}`;
-    image.loading = index === 0 ? "eager" : "lazy";
+    const inRow = container.dataset.layout === "row";
+    image.loading = inRow || index === 0 ? "eager" : "lazy";
+    if (inRow) {
+      image.addEventListener(
+        "load",
+        () => {
+          image.style.setProperty(
+            "--media-ratio",
+            String(image.naturalWidth / image.naturalHeight),
+          );
+        },
+        { once: true },
+      );
+    }
     image.referrerPolicy = "no-referrer";
     image.crossOrigin = "anonymous";
     image.src = src;

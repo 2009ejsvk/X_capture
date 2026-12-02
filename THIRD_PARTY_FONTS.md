@@ -20,6 +20,10 @@ this project.
 | Wanted Sans           | https://github.com/wanteddev/wanted-sans                                                                     | SIL Open Font License 1.1        |
 | Twemoji Country Flags | https://github.com/talkjs/country-flag-emoji-polyfill (flag artwork from https://github.com/jdecked/twemoji) | MIT (code), CC-BY 4.0 (graphics) |
 
+The X capture font option loads Chirp Regular and Bold from X's font CDN
+(`abs.twimg.com`). Chirp is X's proprietary typeface. Korean text uses the
+available Korean system fonts or Noto Sans KR.
+
 The original copyright notices and license texts are available from each linked
 source. The system font option uses fonts already installed in the visitor's
 operating system and browser.

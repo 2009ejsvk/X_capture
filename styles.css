@@ -42,6 +42,25 @@
 }
 
 @font-face {
+  font-family: "TwitterChirp";
+  src:
+    local("Chirp Regular"),
+    url("https://abs.twimg.com/fonts/v2/chirp-regular-web.woff2")
+      format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "TwitterChirp";
+  src:
+    local("Chirp Bold"),
+    url("https://abs.twimg.com/fonts/v2/chirp-bold-web.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
+@font-face {
   font-family: "DNF BitBit";
   src: url("https://cdn.df.nexon.com/img/common/font/DNFBitBit-Regular.woff2")
     format("woff2");
@@ -840,6 +859,13 @@ textarea:focus-visible {
   :is(.name, .reply-item-name, .quote-name) {
   -webkit-text-stroke: var(--capture-outline-width) var(--capture-outline-color);
   paint-order: stroke fill;
+}
+
+.capture-area[data-font-family="chirp"],
+.font-sample[data-font-family="chirp"] {
+  font-family:
+    "Twemoji Country Flags", "TwitterChirp", "Helvetica Neue", Arial,
+    "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
 }
 
 .capture-area[data-font-family="system"],
@@ -2316,6 +2342,26 @@ body.is-capturing-card .capture-reply-list .tweet-original-url {
 .quote-media[data-layout="grid"][data-odd="true"] .quote-image:first-child {
   grid-column: 1 / -1;
   aspect-ratio: 2 / 1;
+}
+
+:is(.tweet-media, .quote-media)[data-layout="row"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 4px;
+  border: 0;
+  border-radius: 0;
+}
+
+/* 같은 높이에서의 원본 폭을 기준으로, 한 줄이 카드보다 길면 함께 축소한다. */
+:is(.tweet-media, .quote-media)[data-layout="row"]
+  > :is(.tweet-image, .quote-image) {
+  flex: 0 1 auto;
+  width: calc(644px * var(--media-ratio, 1));
+  min-width: 0;
+  height: auto;
+  aspect-ratio: auto;
+  border: 0;
+  border-radius: 8px;
 }
 
 /* --- 긴 닉네임 · 아이디 ---

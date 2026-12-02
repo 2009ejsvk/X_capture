@@ -2,9 +2,12 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=split-save-20261115";
-import { normalizeMediaItems } from "../media.js?v=split-save-20261115";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=split-save-20261115";
+} from "../utils.js?v=media-row-20261203";
+import {
+  normalizeMediaItems,
+  normalizeMediaLayout,
+} from "../media.js?v=media-row-20261203";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=media-row-20261203";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
@@ -30,12 +33,12 @@ export function createInitialState() {
     showQuote: true,
     showQuoteMedia: true,
     quoteTextMode: "full",
-    quoteMediaLayout: "vertical",
+    quoteMediaLayout: "row",
     tweetDate: currentDateTimeLabel(),
     tweetText: "캡처할 트윗 본문이 여기에 표시됩니다.",
     translationText: "",
     profileImageSrc: "",
-    mediaLayout: "vertical",
+    mediaLayout: "row",
     imageDataUrls: [],
     ...createDefaultCaptureSettings(),
   };
@@ -58,7 +61,7 @@ export function createReplyParentState(meta = {}) {
     retweetCount: String(meta.retweetCount || "").trim() || "0",
     likeCount: String(meta.likeCount || "").trim() || "0",
     bookmarkCount: String(meta.bookmarkCount || "").trim() || "0",
-    mediaLayout: meta.mediaLayout === "grid" ? "grid" : "vertical",
+    mediaLayout: normalizeMediaLayout(meta.mediaLayout),
     authorProfileImageSrc: String(meta.authorProfileImageSrc || "").trim(),
     dataUrls: normalizeMediaItems(meta.dataUrls),
   };

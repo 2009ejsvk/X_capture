@@ -1,8 +1,8 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=split-save-20261115";
-import { createCaptureFilename } from "./capture/filename.js?v=split-save-20261115";
+} from "./domain/capture-settings.js?v=media-row-20261203";
+import { createCaptureFilename } from "./capture/filename.js?v=media-row-20261203";
 
 let activeDownloadHref = "";
 

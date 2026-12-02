@@ -1,21 +1,22 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=split-save-20261115";
-import { planTargetPages } from "./src/capture/pages.js?v=split-save-20261115";
+} from "./src/capture.js?v=media-row-20261203";
+import { planTargetPages } from "./src/capture/pages.js?v=media-row-20261203";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=split-save-20261115";
-import { getElements } from "./src/app/elements.js?v=split-save-20261115";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=split-save-20261115";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=split-save-20261115";
-import { createInitialState } from "./src/domain/tweet-model.js?v=split-save-20261115";
+} from "./src/app/chips.js?v=media-row-20261203";
+import { getElements } from "./src/app/elements.js?v=media-row-20261203";
+import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=media-row-20261203";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=media-row-20261203";
+import { createInitialState } from "./src/domain/tweet-model.js?v=media-row-20261203";
 import {
   MAX_MEDIA_ITEMS,
+  normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=split-save-20261115";
-import { createRenderer } from "./src/render.js?v=split-save-20261115";
+} from "./src/media.js?v=media-row-20261203";
+import { createRenderer } from "./src/render.js?v=media-row-20261203";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -179,8 +180,7 @@ import { createRenderer } from "./src/render.js?v=split-save-20261115";
     state.retweetCount = elements.retweetCount.value;
     state.likeCount = elements.likeCount.value;
     state.bookmarkCount = elements.bookmarkCount.value;
-    state.mediaLayout =
-      elements.mediaLayout.value === "vertical" ? "vertical" : "grid";
+    state.mediaLayout = normalizeMediaLayout(elements.mediaLayout.value);
     state.threadLayout =
       elements.threadLayout.value === "merged" ? "merged" : "separate";
     state.showReply = Boolean(elements.showReplyToggle.checked);
@@ -189,8 +189,9 @@ import { createRenderer } from "./src/render.js?v=split-save-20261115";
     state.showQuoteMedia = Boolean(elements.showQuoteMediaToggle.checked);
     state.quoteTextMode =
       elements.quoteTextMode.value === "preview" ? "preview" : "full";
-    state.quoteMediaLayout =
-      elements.quoteMediaLayout.value === "vertical" ? "vertical" : "grid";
+    state.quoteMediaLayout = normalizeMediaLayout(
+      elements.quoteMediaLayout.value,
+    );
     state.quoteAuthorName = elements.quoteAuthorName.value;
     state.quoteAuthorHandle = elements.quoteAuthorHandle.value;
     state.quoteText = elements.quoteText.value;
