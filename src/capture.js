@@ -1,15 +1,11 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=save-options-20261203";
-import { createCaptureFilename } from "./capture/filename.js?v=save-options-20261203";
+} from "./domain/capture-settings.js?v=image-downloads-20261203";
+import { createCaptureFilename } from "./capture/filename.js?v=image-downloads-20261203";
 
-import {
-  chooseImageFolder,
-  writeBatchImage,
-  showImageDownloads,
-} from "./capture/batch.js?v=save-options-20261203";
-import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=save-options-20261203";
+import { showImageDownloads } from "./capture/batch.js?v=image-downloads-20261203";
+import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=image-downloads-20261203";
 
 let activeDownloadHref = "";
 
@@ -363,20 +359,9 @@ export async function captureElementsAsImages({
   const isBatch = list.length > 1;
   const timestamp = Date.now();
   const individual = isBatch && delivery === "images";
-  let saved = 0;
 
   try {
     captureButton.disabled = true;
-    let folder;
-    if (individual) {
-      try {
-        folder = await chooseImageFolder();
-      } catch (error) {
-        if (error.name !== "AbortError") throw error;
-        setStatus("저장을 취소했습니다.");
-        return;
-      }
-    }
     setStatus("고해상도 이미지 생성 중...", "progress");
     await waitForDocumentVisible(setStatus);
     await waitForCaptureFonts();
@@ -406,26 +391,14 @@ export async function captureElementsAsImages({
         setStatus(`${extension.toUpperCase()} 파일을 저장했습니다.`, "success");
         return;
       }
-      if (folder) {
-        await writeBatchImage(folder, filename, blob);
-        saved++;
-      } else {
-        // ZIP modification times have two-second resolution. Page 01 is newest.
-        entries.push({
-          name: filename,
-          input: blob,
-          lastModified: new Date(timestamp - index * 2000),
-        });
-      }
+      // ZIP modification times have two-second resolution. Page 01 is newest.
+      entries.push({
+        name: filename,
+        input: blob,
+        lastModified: new Date(timestamp - index * 2000),
+      });
     }
 
-    if (folder) {
-      setStatus(
-        `${folder.name}에 이미지 ${saved}장을 저장했습니다.`,
-        "success",
-      );
-      return;
-    }
     if (individual) {
       showImageDownloads(imageDownloads, entries);
       setStatus("");
@@ -445,8 +418,7 @@ export async function captureElementsAsImages({
       "success",
     );
   } catch (error) {
-    const progress = saved ? `${list.length}장 중 ${saved}장 저장 완료. ` : "";
-    setStatus(progress + describeCaptureError(error), "error");
+    setStatus(describeCaptureError(error), "error");
   } finally {
     captureButton.disabled = false;
   }

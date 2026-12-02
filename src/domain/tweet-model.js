@@ -2,12 +2,12 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=save-options-20261203";
+} from "../utils.js?v=image-downloads-20261203";
 import {
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=save-options-20261203";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=save-options-20261203";
+} from "../media.js?v=image-downloads-20261203";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=image-downloads-20261203";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;

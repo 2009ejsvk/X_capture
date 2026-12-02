@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./http.js?v=save-options-20261203";
+import { fetchWithTimeout } from "./http.js?v=image-downloads-20261203";
 
 export function parseOembedHtml(html) {
   const parser = new DOMParser();

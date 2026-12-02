@@ -1,22 +1,22 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=save-options-20261203";
-import { planTargetPages } from "./src/capture/pages.js?v=save-options-20261203";
+} from "./src/capture.js?v=image-downloads-20261203";
+import { planTargetPages } from "./src/capture/pages.js?v=image-downloads-20261203";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=save-options-20261203";
-import { getElements } from "./src/app/elements.js?v=save-options-20261203";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=save-options-20261203";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=save-options-20261203";
-import { createInitialState } from "./src/domain/tweet-model.js?v=save-options-20261203";
+} from "./src/app/chips.js?v=image-downloads-20261203";
+import { getElements } from "./src/app/elements.js?v=image-downloads-20261203";
+import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=image-downloads-20261203";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=image-downloads-20261203";
+import { createInitialState } from "./src/domain/tweet-model.js?v=image-downloads-20261203";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=save-options-20261203";
-import { createRenderer } from "./src/render.js?v=save-options-20261203";
+} from "./src/media.js?v=image-downloads-20261203";
+import { createRenderer } from "./src/render.js?v=image-downloads-20261203";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";

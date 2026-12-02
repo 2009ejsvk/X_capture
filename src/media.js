@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./services/http.js?v=save-options-20261203";
+import { fetchWithTimeout } from "./services/http.js?v=image-downloads-20261203";
 
 const imageSourceCache = new Map();
 

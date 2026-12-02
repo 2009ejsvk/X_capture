@@ -33,7 +33,7 @@
     />
     <link
       rel="stylesheet"
-      href="./styles.css?v=save-options-20261203&amp;rev=fluid-preview"
+      href="./styles.css?v=image-downloads-20261203&amp;rev=fluid-preview"
     />
   </head>
   <body>
@@ -776,7 +776,10 @@
         aria-labelledby="imageDownloadsTitle"
       >
         <h2 id="imageDownloadsTitle">개별 이미지 저장</h2>
-        <p>위에서부터 원하는 파일을 눌러 저장하세요.</p>
+        <button type="button" class="btn btn-accent download-all">
+          전체 다운로드
+        </button>
+        <p>일부 파일만 받아졌다면 아래에서 해당 파일명을 누르세요.</p>
         <div class="image-download-links"></div>
         <form method="dialog"><button class="btn btn-ghost">닫기</button></form>
       </dialog>
@@ -792,6 +795,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=save-options-20261203"></script>
+    <script type="module" src="./app.js?v=image-downloads-20261203"></script>
   </body>
 </html>
