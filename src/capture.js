@@ -1,8 +1,10 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=photo-wrap-20261203";
-import { createCaptureFilename } from "./capture/filename.js?v=photo-wrap-20261203";
+} from "./domain/capture-settings.js?v=ordered-save-20261203";
+import { createCaptureFilename } from "./capture/filename.js?v=ordered-save-20261203";
+
+import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=ordered-save-20261203";
 
 let activeDownloadHref = "";
 
@@ -43,21 +45,7 @@ function refreshDownloadFallbackLink(link, href, filename) {
 }
 
 async function downloadBlob(blob, filename, options = {}) {
-  const { downloadFallbackLink, setStatus, keepPreviousHref } = options;
-
-  if (keepPreviousHref) {
-    // 여러 장을 연달아 받을 때는 앞선 다운로드가 끝나기 전에 주소를 지우지 않는다.
-    const batchHref = URL.createObjectURL(blob);
-    window.setTimeout(() => URL.revokeObjectURL(batchHref), 60000);
-    await waitForDocumentVisible(setStatus);
-    const batchLink = document.createElement("a");
-    batchLink.href = batchHref;
-    batchLink.download = filename;
-    document.body.appendChild(batchLink);
-    batchLink.click();
-    batchLink.remove();
-    return;
-  }
+  const { downloadFallbackLink, setStatus } = options;
 
   if (activeDownloadHref) {
     URL.revokeObjectURL(activeDownloadHref);
@@ -340,27 +328,34 @@ async function renderElementToBlob(
   return canvasToBlob(canvas, exportConfig);
 }
 
-function wait(ms) {
-  return new Promise((resolve) => window.setTimeout(resolve, ms));
+async function pickBatchFolder() {
+  if (typeof window.showDirectoryPicker !== "function") return null;
+  let parent;
+  try {
+    parent = await window.showDirectoryPicker({
+      id: "x-capture",
+      mode: "readwrite",
+    });
+  } catch (error) {
+    if (error.name === "SecurityError" || error.name === "NotAllowedError")
+      return null;
+    throw error;
+  }
+  // Isolate each save, including simultaneous exports from other tabs.
+  return parent.getDirectoryHandle(`X Capture ${crypto.randomUUID()}`, {
+    create: true,
+  });
 }
 
-async function shareFiles(files) {
-  if (
-    typeof navigator === "undefined" ||
-    typeof navigator.share !== "function" ||
-    typeof navigator.canShare !== "function" ||
-    !window.matchMedia("(pointer: coarse)").matches ||
-    !navigator.canShare({ files })
-  ) {
-    return false;
-  }
-
+async function writeImage(folder, filename, blob) {
+  const file = await folder.getFileHandle(filename, { create: true });
   try {
-    await navigator.share({ files });
-    return true;
+    const stream = await file.createWritable();
+    await blob.stream().pipeTo(stream);
   } catch (error) {
-    // 취소했거나 사용자 동작 시간이 지났으면 일반 다운로드로 넘어간다.
-    return error && error.name === "AbortError" ? "aborted" : false;
+    // The batch folder is new, so an uncommitted entry is ours to clean up.
+    await folder.removeEntry(filename).catch(() => {});
+    throw error;
   }
 }
 
@@ -390,76 +385,73 @@ export async function captureElementsAsImages({
     return;
   }
   const isBatch = list.length > 1;
+  const timestamp = Date.now();
+  let savedCount = 0;
 
   try {
     captureButton.disabled = true;
+    // Open the picker while the batch button's user activation is still available.
+    const folder = isBatch ? await pickBatchFolder() : null;
     setStatus("고해상도 이미지 생성 중...", "progress");
     await waitForDocumentVisible(setStatus);
     await waitForCaptureFonts();
 
-    const results = [];
-    for (let index = 0; index < list.length; index += 1) {
+    const entries = [];
+    for (const [index, slice] of list.entries()) {
       if (isBatch) {
         setStatus(
-          `이미지 생성 중... ${index + 1} / ${list.length}`,
+          `이미지 저장 중... ${index + 1} / ${list.length}`,
           "progress",
         );
       }
-      const { blob, extension } = await renderElementToBlob(list[index], {
+      const { blob, extension } = await renderElementToBlob(slice, {
         exportFormat,
         exportScale,
         html2canvasImpl,
       });
-      results.push({
-        blob,
+      const filename = createCaptureFilename(
+        isBatch
+          ? { ...filenameOptions, sequence: index + 1, total: list.length }
+          : filenameOptions,
         extension,
-        filename: createCaptureFilename(
-          isBatch
-            ? { ...filenameOptions, sequence: index + 1 }
-            : filenameOptions,
-          extension,
-        ),
-      });
+        timestamp,
+      );
+      if (!isBatch) {
+        await downloadBlob(blob, filename, { downloadFallbackLink, setStatus });
+        setStatus(`${extension.toUpperCase()} 파일을 저장했습니다.`, "success");
+        return;
+      }
+      if (folder) {
+        await writeImage(folder, filename, blob);
+        savedCount++;
+      } else {
+        entries.push({ name: filename, input: blob });
+      }
     }
 
-    const extensionLabel = results[0].extension.toUpperCase();
-    if (!isBatch) {
-      await downloadBlob(results[0].blob, results[0].filename, {
-        downloadFallbackLink,
-        setStatus,
-      });
-      setStatus(`${extensionLabel} 파일을 저장했습니다.`, "success");
+    if (folder) {
+      setStatus(
+        `선택한 폴더 안의 ${folder.name}에 ${savedCount}장을 순서대로 저장했습니다.`,
+        "success",
+      );
       return;
     }
-
-    const shared = await shareFiles(
-      results.map(
-        ({ blob, filename }) => new File([blob], filename, { type: blob.type }),
-      ),
-    );
-    if (shared === true) {
-      setStatus(`${results.length}장을 공유 창으로 보냈습니다.`, "success");
-      return;
-    }
-    if (shared === "aborted") {
-      setStatus("공유를 취소했습니다.");
-      return;
-    }
-
-    for (const { blob, filename } of results) {
-      await downloadBlob(blob, filename, {
-        setStatus,
-        keepPreviousHref: true,
-      });
-      // 연속 다운로드를 브라우저가 하나로 뭉개지 않도록 간격을 둔다.
-      await wait(350);
-    }
+    const zip = await downloadZip(entries).blob();
+    const filename = createCaptureFilename(filenameOptions, "zip", timestamp);
+    await downloadBlob(zip, filename, { downloadFallbackLink, setStatus });
     setStatus(
-      `${extensionLabel} ${results.length}장을 저장했습니다. 일부만 받아졌다면 브라우저의 여러 파일 다운로드 허용을 확인하세요.`,
+      `이미지 ${entries.length}장을 순서대로 담은 ZIP을 저장했습니다.`,
       "success",
     );
   } catch (error) {
-    setStatus(describeCaptureError(error), "error");
+    if (error.name === "AbortError" && !savedCount) {
+      setStatus("저장을 취소했습니다.");
+      return;
+    }
+    const progress = savedCount
+      ? `${list.length}장 중 ${savedCount}장 저장 완료. `
+      : "";
+    setStatus(progress + describeCaptureError(error), "error");
   } finally {
     captureButton.disabled = false;
   }

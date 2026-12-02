@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=photo-wrap-20261203";
+import { normalizeMediaItems } from "../media.js?v=ordered-save-20261203";
 
 export function createMediaSelector(
   titleText,

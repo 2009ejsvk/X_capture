@@ -32,3 +32,20 @@ test("createCaptureFilename sanitizes unsafe filename characters", () => {
     "A-B-C-D-20260513.jpg",
   );
 });
+
+test("a batch sorts in preview order even beyond 99 pages", () => {
+  const names = Array.from({ length: 101 }, (_, index) =>
+    createCaptureFilename(
+      {
+        authorName: "글",
+        tweetDate: "2026-12-03",
+        sequence: index + 1,
+        total: 101,
+      },
+      "png",
+    ),
+  );
+  assert.deepEqual([...names].sort(), names);
+  assert.equal(names[0], "글-20261203-001.png");
+  assert.equal(names.at(-1), "글-20261203-101.png");
+});

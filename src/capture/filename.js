@@ -35,7 +35,7 @@ function datePartFromLabel(tweetDate, timestamp) {
 }
 
 export function createCaptureFilename(
-  { authorHandle, authorName, tweetDate, sourceUrl, sequence } = {},
+  { authorHandle, authorName, tweetDate, sourceUrl, sequence, total } = {},
   extension = "png",
   timestamp = Date.now(),
 ) {
@@ -45,7 +45,10 @@ export function createCaptureFilename(
   const extensionPart = safeFilenamePart(extension, "png").toLowerCase();
   // 글마다 따로 저장할 때 파일이 순서대로 정렬되도록 번호를 붙인다.
   const sequencePart = Number.isInteger(sequence)
-    ? String(sequence).padStart(2, "0")
+    ? String(sequence).padStart(
+        Math.max(2, String(total || sequence).length),
+        "0",
+      )
     : "";
   const parts = [authorPart, datePart, tweetId, sequencePart].filter(Boolean);
 
