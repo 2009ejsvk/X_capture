@@ -1977,6 +1977,8 @@ body[data-sheet] .toast {
 }
 
 .save-choice-card {
+  max-height: 95dvh;
+  overflow-y: auto;
   width: min(100%, 420px);
   display: grid;
   gap: 8px;
@@ -1986,6 +1988,28 @@ body[data-sheet] .toast {
   background: var(--sheet-bg);
 }
 
+.image-downloads {
+  width: min(420px, 94vw);
+  max-height: 85dvh;
+  overflow: auto;
+  color: var(--ink);
+  background: var(--sheet-bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.image-downloads::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+.image-download-links {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.image-download-links a {
+  padding: 8px;
+  overflow-wrap: anywhere;
+  color: var(--accent);
+}
 .save-choice-card h2 {
   margin: 0 0 4px;
 }

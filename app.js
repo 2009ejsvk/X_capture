@@ -1,22 +1,22 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=ordered-zip-20261203";
-import { planTargetPages } from "./src/capture/pages.js?v=ordered-zip-20261203";
+} from "./src/capture.js?v=save-options-20261203";
+import { planTargetPages } from "./src/capture/pages.js?v=save-options-20261203";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=ordered-zip-20261203";
-import { getElements } from "./src/app/elements.js?v=ordered-zip-20261203";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=ordered-zip-20261203";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=ordered-zip-20261203";
-import { createInitialState } from "./src/domain/tweet-model.js?v=ordered-zip-20261203";
+} from "./src/app/chips.js?v=save-options-20261203";
+import { getElements } from "./src/app/elements.js?v=save-options-20261203";
+import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=save-options-20261203";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=save-options-20261203";
+import { createInitialState } from "./src/domain/tweet-model.js?v=save-options-20261203";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=ordered-zip-20261203";
-import { createRenderer } from "./src/render.js?v=ordered-zip-20261203";
+} from "./src/media.js?v=save-options-20261203";
+import { createRenderer } from "./src/render.js?v=save-options-20261203";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -423,7 +423,7 @@ import { createRenderer } from "./src/render.js?v=ordered-zip-20261203";
     setStatus(`${target.label}를 모두 제거했습니다.`);
   }
 
-  async function runCapture(targets) {
+  async function runCapture(targets, delivery = "zip") {
     if (isCapturing) {
       return;
     }
@@ -432,6 +432,8 @@ import { createRenderer } from "./src/render.js?v=ordered-zip-20261203";
     try {
       await captureElementsAsImages({
         targets,
+        delivery,
+        imageDownloads: elements.imageDownloads,
         captureButton: elements.captureBtn,
         downloadFallbackLink: elements.downloadFallbackLink,
         exportFormat: state.exportFormat,
@@ -516,9 +518,9 @@ import { createRenderer } from "./src/render.js?v=ordered-zip-20261203";
       return runCapture([elements.captureArea]);
     }
 
-    elements.saveEachBtn.textContent = `글마다 따로 저장 (${cards.length}장 · ZIP)`;
+    elements.saveEachBtn.textContent = `글마다 따로 저장 (${cards.length}장)`;
     elements.saveEachBtn.classList.toggle("hidden", !canSaveEach);
-    elements.saveSplitBtn.textContent = `길이에 맞춰 나눠 저장 (${splitPages.length}장 · ZIP)`;
+    elements.saveSplitBtn.textContent = `길이에 맞춰 나눠 저장 (${splitPages.length}장)`;
     elements.saveSplitBtn.classList.toggle("hidden", !canSplit);
     elements.saveChoiceHint.classList.toggle("hidden", !canSplit);
     elements.saveChoice.classList.remove("hidden");
@@ -698,11 +700,11 @@ import { createRenderer } from "./src/render.js?v=ordered-zip-20261203";
     });
     elements.saveEachBtn.addEventListener("click", () => {
       closeSaveChoice();
-      runCapture(renderer.getCaptureCards());
+      runCapture(renderer.getCaptureCards(), elements.batchDelivery.value);
     });
     elements.saveSplitBtn.addEventListener("click", () => {
       closeSaveChoice();
-      runCapture(getSplitPages());
+      runCapture(getSplitPages(), elements.batchDelivery.value);
     });
     elements.saveCancelBtn.addEventListener("click", closeSaveChoice);
     elements.saveChoice.addEventListener("click", (event) => {

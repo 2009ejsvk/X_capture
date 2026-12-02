@@ -33,7 +33,7 @@
     />
     <link
       rel="stylesheet"
-      href="./styles.css?v=ordered-zip-20261203&amp;rev=fluid-preview"
+      href="./styles.css?v=save-options-20261203&amp;rev=fluid-preview"
     />
   </head>
   <body>
@@ -752,6 +752,12 @@
           <button id="saveOneBtn" class="btn btn-accent" type="button">
             한 장으로 저장
           </button>
+          <label for="batchDelivery">여러 장 저장 방식</label>
+          <select id="batchDelivery">
+            <option value="zip">ZIP 저장</option>
+            <option value="zip-recent">커뮤니티용 ZIP · 최근 추가순</option>
+            <option value="images">개별 이미지 저장</option>
+          </select>
           <button id="saveSplitBtn" class="btn btn-ghost" type="button">
             길이에 맞춰 나눠 저장
           </button>
@@ -764,6 +770,17 @@
         </div>
       </div>
 
+      <dialog
+        id="imageDownloads"
+        class="image-downloads"
+        aria-labelledby="imageDownloadsTitle"
+      >
+        <h2 id="imageDownloadsTitle">개별 이미지 저장</h2>
+        <p>위에서부터 원하는 파일을 눌러 저장하세요.</p>
+        <div class="image-download-links"></div>
+        <form method="dialog"><button class="btn btn-ghost">닫기</button></form>
+      </dialog>
+
       <div id="toast" class="toast hidden">
         <p id="statusText" class="status" role="status" aria-live="polite"></p>
         <button
@@ -775,6 +792,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=ordered-zip-20261203"></script>
+    <script type="module" src="./app.js?v=save-options-20261203"></script>
   </body>
 </html>

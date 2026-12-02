@@ -22,6 +22,8 @@ export function getElements() {
     closeEditorSheetBtn: document.getElementById("closeEditorSheetBtn"),
     closeSettingsSheetBtn: document.getElementById("closeSettingsSheetBtn"),
     saveMainOnlyBtn: document.getElementById("saveMainOnlyBtn"),
+    batchDelivery: document.getElementById("batchDelivery"),
+    imageDownloads: document.getElementById("imageDownloads"),
     saveChoice: document.getElementById("saveChoice"),
     saveOneBtn: document.getElementById("saveOneBtn"),
     saveEachBtn: document.getElementById("saveEachBtn"),

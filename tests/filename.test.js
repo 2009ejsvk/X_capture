@@ -46,6 +46,6 @@ test("a batch sorts in preview order even beyond 99 pages", () => {
     ),
   );
   assert.deepEqual([...names].sort(), names);
-  assert.equal(names[0], "글-20261203-001.png");
-  assert.equal(names.at(-1), "글-20261203-101.png");
+  assert.equal(names[0], "001-글-20261203.png");
+  assert.equal(names.at(-1), "101-글-20261203.png");
 });

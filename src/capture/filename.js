@@ -50,7 +50,7 @@ export function createCaptureFilename(
         "0",
       )
     : "";
-  const parts = [authorPart, datePart, tweetId, sequencePart].filter(Boolean);
+  const parts = [sequencePart, authorPart, datePart, tweetId].filter(Boolean);
 
   return `${parts.join("-")}.${extensionPart}`;
 }
