@@ -85,7 +85,6 @@ body {
 }
 
 .app-shell {
-  max-width: 650px;
   margin: 0 auto;
   padding: 20px 16px 34px;
   display: flex;
@@ -833,8 +832,7 @@ textarea:focus-visible {
   --capture-body-weight: 400;
   --capture-outline-width: 0px;
   --capture-outline-color: #000000;
-  max-width: 598px;
-  margin: 0 auto;
+  min-width: 0;
   border-radius: 0;
   padding: 0;
   background: #000000;
@@ -1509,7 +1507,6 @@ textarea:focus-visible {
 
 @media (min-width: 980px) {
   .app-shell {
-    max-width: 1220px;
     display: grid;
     grid-template-areas:
       "hero hero"
@@ -1519,7 +1516,7 @@ textarea:focus-visible {
       "settings preview"
       "actions preview"
       "download preview";
-    grid-template-columns: minmax(360px, 0.82fr) minmax(560px, 1.18fr);
+    grid-template-columns: clamp(360px, 40%, 480px) minmax(0, 1fr);
     column-gap: 18px;
     align-items: start;
   }
@@ -1567,7 +1564,6 @@ body.is-preview-expanded {
 }
 
 body.is-preview-expanded .app-shell {
-  max-width: 740px;
   display: block;
   padding-top: 12px;
 }
@@ -1590,15 +1586,10 @@ body.is-preview-expanded .preview-panel .panel-heading {
   margin-bottom: 12px;
 }
 
-body.is-preview-expanded .capture-area {
-  max-width: 598px;
-  margin: 0 auto;
-}
-
 /* ==========================================================================
  * 미리보기 중심 레이아웃
  * 모바일: 미리보기가 화면을 채우고 편집 · 스타일은 아래에서 올라오는 시트.
- * 데스크톱(980px 이상): 기존 2단 구성을 유지하고 미리보기 칸만 따로 스크롤.
+ * 데스크톱(980px 이상): 왼쪽은 편집, 오른쪽은 남는 폭을 사용하는 미리보기.
  * ========================================================================== */
 
 :root {
@@ -2198,16 +2189,6 @@ body[data-sheet] .toast {
 }
 
 @media (min-width: 980px) {
-  .preview-panel {
-    max-height: calc(100vh - 24px);
-    overflow-y: auto;
-  }
-
-  body.is-preview-expanded .preview-panel {
-    max-height: none;
-    overflow: visible;
-  }
-
   .actions {
     grid-template-columns: minmax(0, 1fr);
   }
