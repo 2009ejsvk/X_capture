@@ -2,6 +2,7 @@ import {
   captureElementsAsImages,
   waitForCaptureImages,
 } from "./src/capture.js?v=vertical-fill-20261203";
+import { createCaptureFilename } from "./src/capture/filename.js?v=vertical-fill-20261203";
 import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=vertical-fill-20261203";
 import { planTargetPages } from "./src/capture/pages.js?v=vertical-fill-20261203";
 import {
@@ -183,6 +184,9 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
     state.likeCount = elements.likeCount.value;
     state.bookmarkCount = elements.bookmarkCount.value;
     state.mediaLayout = normalizeMediaLayout(elements.mediaLayout.value);
+    if (elements.communityMediaHtml) {
+      state.communityMediaHtml = elements.communityMediaHtml.value;
+    }
     state.threadLayout =
       elements.threadLayout.value === "merged" ? "merged" : "separate";
     state.showReply = Boolean(elements.showReplyToggle.checked);
@@ -502,7 +506,8 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
   }
 
   async function copyThreadHtml() {
-    const { html, omittedLocalImages } = buildTweetHtmlExport(state);
+    const { html, omittedLocalImages, communityMediaCount } =
+      buildTweetHtmlExport(state);
     const copied = await copyStringToClipboard(html);
     if (!copied) {
       setStatus(
@@ -512,13 +517,95 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
       return;
     }
 
-    const suffix = omittedLocalImages
-      ? ` · 직접 올린 이미지 ${omittedLocalImages}장은 글쓰기에서 따로 첨부하세요.`
-      : "";
+    const notes = [];
+    if (communityMediaCount) {
+      notes.push(`커뮤니티 미디어 ${communityMediaCount}개 포함`);
+    }
+    if (omittedLocalImages) {
+      notes.push(
+        `직접 올린 이미지 ${omittedLocalImages}장은 글쓰기에서 따로 첨부하세요`,
+      );
+    }
+    const suffix = notes.length ? ` · ${notes.join(" · ")}` : "";
     setStatus(
       `HTML 태그를 복사했습니다. (${Array.from(html).length}자${suffix})`,
       "success",
     );
+  }
+
+  async function downloadTweetVideos() {
+    const urls = Array.isArray(state.videoUrls)
+      ? state.videoUrls.filter(Boolean)
+      : [];
+    if (!urls.length) {
+      setStatus("저장할 트윗 영상이 없습니다.", "error");
+      return;
+    }
+
+    elements.downloadVideoBtn.disabled = true;
+    setStatus(
+      urls.length > 1
+        ? `영상 ${urls.length}개를 내려받는 중...`
+        : "영상을 내려받는 중...",
+      "progress",
+    );
+
+    let savedCount = 0;
+    try {
+      const timestamp = new Date();
+      for (let index = 0; index < urls.length; index += 1) {
+        const videoUrl = urls[index];
+        const filename = createCaptureFilename(
+          {
+            authorHandle: state.authorHandle,
+            authorName: state.authorName,
+            tweetDate: state.tweetDate,
+            sourceUrl: state.sourceUrl,
+            pageIndex: urls.length > 1 ? index + 1 : undefined,
+            pageCount: urls.length > 1 ? urls.length : undefined,
+          },
+          "mp4",
+          timestamp,
+        );
+
+        try {
+          const response = await fetch(videoUrl, {
+            referrerPolicy: "no-referrer",
+          });
+          if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+          }
+          const blob = await response.blob();
+          const objectUrl = URL.createObjectURL(blob);
+          const link = document.createElement("a");
+          link.href = objectUrl;
+          link.download = filename;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          window.setTimeout(() => URL.revokeObjectURL(objectUrl), 10000);
+          savedCount += 1;
+        } catch (error) {
+          // CORS나 브라우저 제한으로 직접 저장이 실패하면 referrer 없이 새 탭으로 연다.
+          const fallbackLink = document.createElement("a");
+          fallbackLink.href = videoUrl;
+          fallbackLink.target = "_blank";
+          fallbackLink.rel = "noopener noreferrer";
+          document.body.appendChild(fallbackLink);
+          fallbackLink.click();
+          fallbackLink.remove();
+        }
+      }
+
+      setStatus(
+        savedCount
+          ? `영상 ${savedCount}개를 저장했습니다. 커뮤니티에 올린 뒤 태그를 '이미지' 탭에 붙여넣으세요.`
+          : "새 탭에서 영상을 열었습니다. 우클릭으로 저장해 주세요.",
+        "success",
+      );
+    } finally {
+      elements.downloadVideoBtn.disabled = false;
+    }
   }
 
   function closeSaveChoice() {
@@ -678,6 +765,19 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
     elements.likeCount.addEventListener("input", syncFromEditors);
     elements.bookmarkCount.addEventListener("input", syncFromEditors);
     elements.mediaLayout.addEventListener("change", syncFromEditors);
+    if (elements.communityMediaHtml) {
+      elements.communityMediaHtml.addEventListener("input", syncFromEditors);
+    }
+    if (elements.clearCommunityMediaBtn) {
+      elements.clearCommunityMediaBtn.addEventListener("click", () => {
+        state.communityMediaHtml = "";
+        if (elements.communityMediaHtml) {
+          elements.communityMediaHtml.value = "";
+        }
+        scheduleDraftSave();
+        setStatus("커뮤니티 업로드 태그를 비웠습니다.");
+      });
+    }
     elements.threadLayout.addEventListener("change", syncFromEditors);
     elements.showReplyToggle.addEventListener("change", syncFromEditors);
     elements.showReplyMediaToggle.addEventListener("change", syncFromEditors);
@@ -773,6 +873,9 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
     });
     elements.copyTextBtn.addEventListener("click", copyThreadText);
     elements.copyHtmlBtn.addEventListener("click", copyThreadHtml);
+    if (elements.downloadVideoBtn) {
+      elements.downloadVideoBtn.addEventListener("click", downloadTweetVideos);
+    }
     elements.openThreadBtn.addEventListener("click", () => {
       setEditorTab("reply");
       renderer.setEditingTarget(null);

@@ -637,6 +637,19 @@ export function createRenderer(elements, state, options = {}) {
     elements.likeCount.value = state.likeCount;
     elements.bookmarkCount.value = state.bookmarkCount;
     elements.mediaLayout.value = state.mediaLayout;
+    if (elements.communityMediaHtml) {
+      elements.communityMediaHtml.value = String(
+        state.communityMediaHtml || "",
+      );
+    }
+    if (elements.downloadVideoBtn) {
+      const videoCount = Array.isArray(state.videoUrls)
+        ? state.videoUrls.length
+        : 0;
+      elements.downloadVideoBtn.classList.toggle("hidden", videoCount === 0);
+      elements.downloadVideoBtn.textContent =
+        videoCount > 1 ? `영상 저장 (${videoCount})` : "영상 저장";
+    }
     if (elements.threadLayout) {
       elements.threadLayout.value = normalizeThreadLayout(state.threadLayout);
     }

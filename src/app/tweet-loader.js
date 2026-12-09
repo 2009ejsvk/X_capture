@@ -57,6 +57,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
   // 새로 불러올 때는 이전 트윗의 이미지 캐시를 재사용하지 않는다.
   clearImageSourceCache();
   let imageUrls = [];
+  let videoUrls = [];
   let profileImageUrl = "";
   let quoteMeta = null;
   let replyParentMetas = [];
@@ -65,6 +66,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
 
   const patch = {
     translationText: "",
+    communityMediaHtml: "",
   };
 
   try {
@@ -106,6 +108,9 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
       }
       if (Array.isArray(vxMeta.imageUrls) && vxMeta.imageUrls.length) {
         imageUrls = vxMeta.imageUrls;
+      }
+      if (Array.isArray(vxMeta.videoUrls) && vxMeta.videoUrls.length) {
+        videoUrls = vxMeta.videoUrls;
       }
       if (vxMeta.authorName) {
         patch.authorName = vxMeta.authorName;
@@ -153,6 +158,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     });
     profileImageUrl = fallback.profileImageUrl || "";
     imageUrls = Array.isArray(fallback.imageUrls) ? fallback.imageUrls : [];
+    videoUrls = Array.isArray(fallback.videoUrls) ? fallback.videoUrls : [];
     quoteMeta = fallback.quote || null;
     replyParentMetas = Array.isArray(fallback.replyParents)
       ? fallback.replyParents
@@ -181,6 +187,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
   Object.assign(patch, {
     profileImageSrc,
     imageDataUrls: normalizeMediaItems(mainImages),
+    videoUrls: Array.isArray(videoUrls) ? videoUrls : [],
     quoteAuthorName: quoteMeta ? quoteMeta.authorName || "" : "",
     quoteAuthorHandle: quoteMeta ? quoteMeta.authorHandle || "" : "",
     quoteAuthorProfileImageSrc: quoteMeta ? quoteAuthorProfileImageSrc : "",

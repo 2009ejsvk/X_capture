@@ -41,6 +41,8 @@ export function createInitialState() {
     profileImageSrc: "",
     mediaLayout: DEFAULT_MEDIA_LAYOUT,
     imageDataUrls: [],
+    videoUrls: [],
+    communityMediaHtml: "",
     ...createDefaultCaptureSettings(),
   };
 }

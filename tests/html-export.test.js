@@ -4,6 +4,7 @@ import {
   buildTweetHtmlExport,
   buildTweetHtmlSnippet,
   escapeHtml,
+  parseCommunityMediaTags,
 } from "../src/capture/html-export.js";
 import {
   createInitialState,
@@ -147,4 +148,44 @@ test("buildTweetHtmlExport omits local data URLs and reports count", () => {
   assert.equal(result.omittedLocalImages, 1);
   assert.doesNotMatch(result.html, /data:image\//);
   assert.match(result.html, /https:\/\/pbs\.twimg\.com\/media\/remote\.jpg/);
+});
+
+test("parseCommunityMediaTags parses Ruliweb video and image HTML snippets", () => {
+  const ruliwebSnippet = `
+    <p style="text-align: center;"><video autoplay="" muted="" controls="" playsinline="" webkit-playsinline="" preload="metadata" src="https://i1.ruliweb.com/ori/26/12/09/1a258e4df095a0975.mp4" style="max-width:100%;"></video></p>
+    <p style="text-align: center;"><img src="https://i1.ruliweb.com/ori/26/12/09/sample.png" /></p>
+  `;
+
+  const parsed = parseCommunityMediaTags(ruliwebSnippet);
+
+  assert.deepEqual(parsed, [
+    {
+      type: "video",
+      src: "https://i1.ruliweb.com/ori/26/12/09/1a258e4df095a0975.mp4",
+    },
+    {
+      type: "image",
+      src: "https://i1.ruliweb.com/ori/26/12/09/sample.png",
+    },
+  ]);
+
+  const result = buildTweetHtmlExport({
+    ...createInitialState(),
+    imageDataUrls: [
+      { src: "https://pbs.twimg.com/media/thumb-only.jpg", visible: true },
+    ],
+    communityMediaHtml: ruliwebSnippet,
+  });
+
+  assert.equal(result.communityMediaCount, 2);
+  assert.match(
+    result.html,
+    /<video[^>]*src="https:\/\/i1\.ruliweb\.com\/ori\/26\/12\/09\/1a258e4df095a0975\.mp4"/,
+  );
+  assert.match(
+    result.html,
+    /<img src="https:\/\/i1\.ruliweb\.com\/ori\/26\/12\/09\/sample\.png"/,
+  );
+  // 커뮤니티 업로드 미디어가 지정되면 기존 기본 썸네일과 중복되지 않는다.
+  assert.doesNotMatch(result.html, /thumb-only\.jpg/);
 });

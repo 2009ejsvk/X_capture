@@ -52,6 +52,70 @@ function toExportImageUrl(value) {
   return isSafeHttpUrl(remoteUrl) ? remoteUrl : "";
 }
 
+export function parseCommunityMediaTags(rawInput) {
+  const text = String(rawInput || "").trim();
+  if (!text) {
+    return [];
+  }
+
+  const items = [];
+  const seen = new Set();
+  const pushItem = (type, src) => {
+    const cleaned = String(src || "")
+      .trim()
+      .replace(/&amp;/gi, "&");
+    if (!isSafeHttpUrl(cleaned) || seen.has(cleaned)) {
+      return;
+    }
+    seen.add(cleaned);
+    items.push({ type, src: cleaned });
+  };
+
+  // <video ... src="..."> / <source ... src="..."> / <img ... src="..."> 태그 우선 추출
+  const tagPattern =
+    /<(video|source|img)\b[^>]*?\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi;
+  let matchedAnyTag = false;
+  for (const match of text.matchAll(tagPattern)) {
+    matchedAnyTag = true;
+    const tag = String(match[1] || "").toLowerCase();
+    const src = match[2] || match[3] || match[4] || "";
+    const isVideo =
+      tag === "video" ||
+      tag === "source" ||
+      /\.(?:mp4|webm|mov)(?:$|[?#])/i.test(src);
+    pushItem(isVideo ? "video" : "image", src);
+  }
+
+  // 태그 없이 URL만 줄 단위로 붙여넣은 경우도 지원
+  if (!matchedAnyTag) {
+    for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
+      const url = match[0];
+      const isVideo = /\.(?:mp4|webm|mov)(?:$|[?#])/i.test(url);
+      pushItem(isVideo ? "video" : "image", url);
+    }
+  }
+
+  return items;
+}
+
+function renderCommunityMediaHtml(items) {
+  if (!Array.isArray(items) || !items.length) {
+    return "";
+  }
+
+  const nodes = items
+    .map((item, index) => {
+      const safeSrc = escapeHtml(item.src);
+      if (item.type === "video") {
+        return `<video autoplay muted controls playsinline preload="metadata" src="${safeSrc}" style="width:100%;max-width:100%;border-radius:14px;display:block;border:1px solid ${DIVIDER_BORDER};"></video>`;
+      }
+      return `<img src="${safeSrc}" alt="첨부 이미지 ${index + 1}" style="width:100%;height:auto;border-radius:14px;display:block;border:1px solid ${DIVIDER_BORDER};" />`;
+    })
+    .join("");
+
+  return `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">${nodes}</div>`;
+}
+
 function resolveBodyFontPx(captureFontSize) {
   const normalized = normalizeCaptureFontSize(captureFontSize);
   return BODY_FONT_PX[normalized] || BODY_FONT_PX.xlarge;
@@ -215,6 +279,7 @@ function renderPostBlockHtml(post, options = {}) {
     showFooter = true,
     isContinuation = false,
     quoteHtml = "",
+    communityMediaHtml = "",
     bodyFontPx = BODY_FONT_PX.xlarge,
     tracker = null,
   } = options;
@@ -224,12 +289,16 @@ function renderPostBlockHtml(post, options = {}) {
   const initialSeed = displayName || handle.replace(/^@/, "") || "X";
   const text = String(post.text || "").trim();
   const translation = String(post.translationText || "").trim();
-  const mediaHtml = renderMediaHtml(
-    post.media || [],
-    post.mediaLayout,
-    "트윗 이미지",
-    tracker,
-  );
+  // 사용자가 커뮤니티에 직접 올린 태그(<video>/<img ...>)를 입력했으면
+  // 메인 트윗의 기본 썸네일/이미지 대신 해당 미디어를 카드 안에 바로 삽입한다.
+  const mediaHtml = communityMediaHtml
+    ? communityMediaHtml
+    : renderMediaHtml(
+        post.media || [],
+        post.mediaLayout,
+        "트윗 이미지",
+        tracker,
+      );
 
   const headHtml = compactHeader
     ? ""
@@ -327,6 +396,8 @@ export function buildTweetHtmlExport(state = {}) {
   const tracker = { omittedLocalImages: 0 };
   const posts = buildOrderedPosts(state);
   const quoteHtml = renderQuoteHtml(state, tracker);
+  const communityMediaItems = parseCommunityMediaTags(state.communityMediaHtml);
+  const communityMediaHtml = renderCommunityMediaHtml(communityMediaItems);
   const bodyFontPx = resolveBodyFontPx(state.captureFontSize);
   const isMerged = state.threadLayout === "merged" && posts.length > 1;
   const cardStyle = `border:1px solid ${CARD_BORDER};border-radius:16px;padding:18px 18px 14px;box-sizing:border-box;`;
@@ -347,6 +418,7 @@ export function buildTweetHtmlExport(state = {}) {
           showFooter: isLast,
           isContinuation: index > 0,
           quoteHtml: post.isMain ? quoteHtml : "",
+          communityMediaHtml: post.isMain ? communityMediaHtml : "",
           bodyFontPx,
           tracker,
         });
@@ -360,6 +432,7 @@ export function buildTweetHtmlExport(state = {}) {
           index < posts.length - 1 ? "margin-bottom:12px;" : "";
         const content = renderPostBlockHtml(post, {
           quoteHtml: post.isMain ? quoteHtml : "",
+          communityMediaHtml: post.isMain ? communityMediaHtml : "",
           bodyFontPx,
           tracker,
         });
@@ -371,6 +444,7 @@ export function buildTweetHtmlExport(state = {}) {
   return {
     html: `<div style="max-width:540px;margin:12px auto;font-family:${FONT_STACK};box-sizing:border-box;">${innerHtml}</div>`,
     omittedLocalImages: tracker.omittedLocalImages,
+    communityMediaCount: communityMediaItems.length,
   };
 }
 
