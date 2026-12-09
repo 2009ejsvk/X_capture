@@ -1,3 +1,4 @@
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=vertical-fill-20261203";
 import {
   formatQuoteText,
   hasRenderableReply,
@@ -21,6 +22,15 @@ const CARD_BORDER = "rgba(128,128,128,0.32)";
 const DIVIDER_BORDER = "rgba(128,128,128,0.2)";
 const SUBTLE_SURFACE = "rgba(128,128,128,0.08)";
 const ACCENT_COLOR = "#1d9bf0";
+const X_LOGO_PATH =
+  "M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z";
+
+const BODY_FONT_PX = {
+  small: 16,
+  default: 18,
+  large: 20,
+  xlarge: 21,
+};
 
 export function escapeHtml(value) {
   return String(value ?? "")
@@ -41,6 +51,11 @@ function isSafeHttpUrl(value) {
   return /^https?:\/\//i.test(url);
 }
 
+function resolveBodyFontPx(captureFontSize) {
+  const normalized = normalizeCaptureFontSize(captureFontSize);
+  return BODY_FONT_PX[normalized] || BODY_FONT_PX.xlarge;
+}
+
 function formatRichTextHtml(value) {
   const display = toDisplayText(value);
   return tokenizeTextLinks(display)
@@ -54,18 +69,25 @@ function formatRichTextHtml(value) {
     .join("");
 }
 
-function renderAvatarHtml(src, initialSeed, size = 42) {
+function renderAvatarHtml(src, initialSeed, size = 44) {
   const initial = escapeHtml(
     String(initialSeed || "X")
       .trim()
       .charAt(0)
       .toUpperCase() || "X",
   );
+  // 모바일 커뮤니티 CSS가 border-radius를 덮어써도 원형이 유지되도록 clip-path를 함께 적용한다.
+  const circleBoxStyle = `width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);overflow:hidden;flex-shrink:0;`;
+
   if (isSafeImageSrc(src)) {
-    return `<div style="width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;max-height:${size}px;border-radius:50%;overflow:hidden;flex-shrink:0;"><img src="${escapeHtml(src)}" width="${size}" height="${size}" alt="" style="width:${size}px;height:${size}px;max-width:${size}px;max-height:${size}px;border-radius:50%;object-fit:cover;display:block;" /></div>`;
+    return `<div style="${circleBoxStyle}"><img src="${escapeHtml(src)}" width="${size}" height="${size}" alt="" style="width:${size}px;height:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);object-fit:cover;display:block;" /></div>`;
   }
   const fontSize = Math.max(12, Math.round(size * 0.42));
-  return `<div style="width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;max-height:${size}px;border-radius:50%;background:${ACCENT_COLOR};color:#ffffff;font-weight:700;font-size:${fontSize}px;display:flex;align-items:center;justify-content:center;flex-shrink:0;">${initial}</div>`;
+  return `<div style="${circleBoxStyle}background:linear-gradient(135deg,${ACCENT_COLOR},#0284c7);color:#ffffff;font-weight:700;font-size:${fontSize}px;display:flex;align-items:center;justify-content:center;">${initial}</div>`;
+}
+
+function renderXLogoHtml() {
+  return `<span style="margin-left:auto;opacity:0.82;display:inline-flex;align-items:center;flex-shrink:0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block;"><path d="${X_LOGO_PATH}"></path></svg></span>`;
 }
 
 function renderMediaHtml(srcs, layout, altPrefix) {
@@ -83,10 +105,10 @@ function renderMediaHtml(srcs, layout, altPrefix) {
     const items = safeSrcs
       .map(
         (src, index) =>
-          `<img src="${escapeHtml(src)}" alt="${escapeHtml(altPrefix)} ${index + 1}" style="width:100%;height:auto;border-radius:12px;display:block;border:1px solid ${DIVIDER_BORDER};" />`,
+          `<img src="${escapeHtml(src)}" alt="${escapeHtml(altPrefix)} ${index + 1}" style="width:100%;height:auto;border-radius:14px;display:block;border:1px solid ${DIVIDER_BORDER};" />`,
       )
       .join("");
-    return `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">${items}</div>`;
+    return `<div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px;">${items}</div>`;
   }
 
   let itemWidth = "calc(50% - 3px)";
@@ -100,34 +122,37 @@ function renderMediaHtml(srcs, layout, altPrefix) {
   const items = safeSrcs
     .map(
       (src, index) =>
-        `<div style="flex:0 0 ${itemWidth};box-sizing:border-box;"><img src="${escapeHtml(src)}" alt="${escapeHtml(altPrefix)} ${index + 1}" style="width:100%;height:auto;border-radius:10px;display:block;border:1px solid ${DIVIDER_BORDER};" /></div>`,
+        `<div style="flex:0 0 ${itemWidth};box-sizing:border-box;"><img src="${escapeHtml(src)}" alt="${escapeHtml(altPrefix)} ${index + 1}" style="width:100%;height:auto;border-radius:12px;display:block;border:1px solid ${DIVIDER_BORDER};" /></div>`,
     )
     .join("");
 
-  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:flex-start;">${items}</div>`;
+  return `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;align-items:flex-start;">${items}</div>`;
 }
 
 function renderActionIconHtml(pathData, count) {
-  return `<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block;flex-shrink:0;"><path d="${pathData}"></path></svg><span>${escapeHtml(count)}</span></span>`;
+  return `<span style="display:inline-flex;align-items:center;gap:5px;"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block;flex-shrink:0;"><path d="${pathData}"></path></svg><small style="font-size:13px;line-height:1;">${escapeHtml(count)}</small></span>`;
 }
 
 function renderActionsHtml(metrics) {
-  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 4px;border-top:1px solid ${DIVIDER_BORDER};font-size:13px;opacity:0.75;">${renderActionIconHtml(tweetActionIconPaths.reply, metrics.replyCount)}${renderActionIconHtml(tweetActionIconPaths.retweet, metrics.retweetCount)}${renderActionIconHtml(tweetActionIconPaths.like, metrics.likeCount)}${renderActionIconHtml(tweetActionIconPaths.bookmark, metrics.bookmarkCount)}</div>`;
+  return `<div style="display:flex;justify-content:space-between;align-items:center;padding:11px 6px;opacity:0.72;">${renderActionIconHtml(tweetActionIconPaths.reply, metrics.replyCount)}${renderActionIconHtml(tweetActionIconPaths.retweet, metrics.retweetCount)}${renderActionIconHtml(tweetActionIconPaths.like, metrics.likeCount)}${renderActionIconHtml(tweetActionIconPaths.bookmark, metrics.bookmarkCount)}</div>`;
 }
 
-function renderFooterHtml(tweetDate, sourceUrl) {
+function renderTimestampHtml(tweetDate, sourceUrl) {
   const dateLabel = String(tweetDate || "").trim() || "날짜";
   const { sourceHost } = resolveSourceMeta(sourceUrl);
-  const metaLine = `<div style="font-size:12px;opacity:0.68;">${escapeHtml(dateLabel)} · ${escapeHtml(sourceHost)}</div>`;
+  return `<div style="padding:2px 0 11px 0;border-bottom:1px solid ${DIVIDER_BORDER};"><small style="font-size:13px;opacity:0.62;line-height:1.3;">${escapeHtml(dateLabel)} · ${escapeHtml(sourceHost)}</small></div>`;
+}
+
+function renderSourceUrlHtml(sourceUrl) {
   // 커뮤니티(루리웹 등)에서 https://x.com/... 링크가 자동 트윗 임베드로 중복 변환되는 것을 막기 위해
   // 프로토콜을 뺀 표시용 출처 텍스트로 출력한다.
   const trimmedUrl = String(sourceUrl || "").trim();
   const displayUrl = trimmedUrl.replace(/^https?:\/\//i, "");
-  const urlLine = displayUrl
-    ? `<div style="margin-top:4px;font-size:11px;opacity:0.62;word-break:break-all;">${escapeHtml(displayUrl)}</div>`
-    : "";
+  if (!displayUrl) {
+    return "";
+  }
 
-  return `<div style="padding-top:8px;border-top:1px solid ${DIVIDER_BORDER};">${metaLine}${urlLine}</div>`;
+  return `<div style="padding-top:8px;border-top:1px solid ${DIVIDER_BORDER};"><small style="font-size:11px;opacity:0.46;word-break:break-all;line-height:1.3;display:block;">${escapeHtml(displayUrl)}</small></div>`;
 }
 
 function renderQuoteHtml(state) {
@@ -156,11 +181,11 @@ function renderQuoteHtml(state) {
 
   const headHtml =
     quoteName || quoteHandle
-      ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avatarHtml}<div style="font-size:13px;line-height:1.3;"><span style="font-weight:700;">${escapeHtml(toDisplayText(quoteName || "인용 글"))}</span>${quoteHandle ? ` <span style="opacity:0.7;">${escapeHtml(toDisplayText(quoteHandle))}</span>` : ""}</div></div>`
+      ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avatarHtml}<div style="line-height:1.3;"><b style="font-size:14px;font-weight:700;">${escapeHtml(toDisplayText(quoteName || "인용 글"))}</b>${quoteHandle ? ` <small style="font-size:12px;opacity:0.65;">${escapeHtml(toDisplayText(quoteHandle))}</small>` : ""}</div></div>`
       : "";
 
   const textHtml = quoteText
-    ? `<div style="font-size:14px;line-height:1.5;word-break:break-word;margin-bottom:${quoteMedia.length ? "10px" : "0"};">${formatRichTextHtml(quoteText)}</div>`
+    ? `<div style="line-height:1.5;word-break:break-word;margin-bottom:${quoteMedia.length ? "10px" : "0"};"><span style="font-size:15px;line-height:1.5;">${formatRichTextHtml(quoteText)}</span></div>`
     : "";
 
   const mediaHtml = renderMediaHtml(
@@ -169,7 +194,7 @@ function renderQuoteHtml(state) {
     "인용 트윗 이미지",
   );
 
-  return `<div style="border:1px solid ${CARD_BORDER};border-radius:12px;padding:12px;margin-bottom:12px;">${headHtml}${textHtml}${mediaHtml}</div>`;
+  return `<div style="border:1px solid ${CARD_BORDER};border-radius:14px;padding:12px 14px;margin-bottom:14px;">${headHtml}${textHtml}${mediaHtml}</div>`;
 }
 
 function renderPostBlockHtml(post, options = {}) {
@@ -179,6 +204,7 @@ function renderPostBlockHtml(post, options = {}) {
     showFooter = true,
     isContinuation = false,
     quoteHtml = "",
+    bodyFontPx = BODY_FONT_PX.xlarge,
   } = options;
 
   const displayName = String(post.authorName || "").trim() || "X User";
@@ -194,26 +220,29 @@ function renderPostBlockHtml(post, options = {}) {
 
   const headHtml = compactHeader
     ? ""
-    : `<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">${renderAvatarHtml(post.avatarSrc, initialSeed, 42)}<div style="min-width:0;line-height:1.3;"><div style="font-weight:700;font-size:15px;word-break:break-word;">${escapeHtml(toDisplayText(displayName))}</div>${handle ? `<div style="font-size:13px;opacity:0.7;word-break:break-word;">${escapeHtml(toDisplayText(handle))}</div>` : ""}</div><div style="margin-left:auto;opacity:0.6;font-weight:700;flex-shrink:0;">···</div></div>`;
+    : `<div style="display:flex;align-items:center;gap:11px;margin-bottom:14px;">${renderAvatarHtml(post.avatarSrc, initialSeed, 44)}<div style="min-width:0;line-height:1.28;"><b style="font-size:16px;font-weight:700;display:block;word-break:break-word;">${escapeHtml(toDisplayText(displayName))}</b>${handle ? `<small style="font-size:13px;opacity:0.65;display:block;word-break:break-word;margin-top:1px;">${escapeHtml(toDisplayText(handle))}</small>` : ""}</div>${renderXLogoHtml()}</div>`;
 
+  // 모바일 커뮤니티에서 div font-size가 덮어씌워지는 경우를 대비해 span에 본문 크기를 직접 지정한다.
   const bodyHtml = text
-    ? `<div style="font-size:15px;line-height:1.58;word-break:break-word;margin-bottom:12px;">${formatRichTextHtml(text)}</div>`
+    ? `<div style="line-height:1.58;word-break:break-word;margin-bottom:14px;"><span style="font-size:${bodyFontPx}px;line-height:1.58;">${formatRichTextHtml(text)}</span></div>`
     : "";
 
   const translationHtml = translation
-    ? `<div style="background:${SUBTLE_SURFACE};border-left:3px solid ${ACCENT_COLOR};border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:15px;line-height:1.55;word-break:break-word;">${formatRichTextHtml(translation)}</div>`
+    ? `<div style="background:${SUBTLE_SURFACE};border-left:3px solid ${ACCENT_COLOR};border-radius:10px;padding:11px 13px;margin-bottom:14px;line-height:1.55;word-break:break-word;"><span style="font-size:${bodyFontPx}px;line-height:1.55;">${formatRichTextHtml(translation)}</span></div>`
     : "";
 
-  const actionsHtml = showActions ? renderActionsHtml(post) : "";
-  const footerHtml = showFooter
-    ? renderFooterHtml(post.tweetDate, post.sourceUrl)
+  // 실제 X 상세 화면 순서: 본문/미디어/인용 -> 날짜·출처 -> 반응 수치 -> 출처 URL
+  const timestampHtml = showFooter
+    ? renderTimestampHtml(post.tweetDate, post.sourceUrl)
     : "";
+  const actionsHtml = showActions ? renderActionsHtml(post) : "";
+  const sourceUrlHtml = showFooter ? renderSourceUrlHtml(post.sourceUrl) : "";
 
   const blockStyle = isContinuation
-    ? `padding-top:12px;margin-top:12px;border-top:1px solid ${DIVIDER_BORDER};`
+    ? `padding-top:14px;margin-top:14px;border-top:1px solid ${DIVIDER_BORDER};`
     : "";
 
-  return `<div${blockStyle ? ` style="${blockStyle}"` : ""}>${headHtml}${bodyHtml}${translationHtml}${mediaHtml}${quoteHtml}${actionsHtml}${footerHtml}</div>`;
+  return `<div${blockStyle ? ` style="${blockStyle}"` : ""}>${headHtml}${bodyHtml}${translationHtml}${mediaHtml}${quoteHtml}${timestampHtml}${actionsHtml}${sourceUrlHtml}</div>`;
 }
 
 function handleKey(value) {
@@ -284,8 +313,9 @@ function buildOrderedPosts(state) {
 export function buildTweetHtmlSnippet(state = {}) {
   const posts = buildOrderedPosts(state);
   const quoteHtml = renderQuoteHtml(state);
+  const bodyFontPx = resolveBodyFontPx(state.captureFontSize);
   const isMerged = state.threadLayout === "merged" && posts.length > 1;
-  const cardStyle = `border:1px solid ${CARD_BORDER};border-radius:16px;padding:16px;box-sizing:border-box;`;
+  const cardStyle = `border:1px solid ${CARD_BORDER};border-radius:16px;padding:18px 18px 14px;box-sizing:border-box;`;
 
   let innerHtml = "";
   if (isMerged) {
@@ -303,6 +333,7 @@ export function buildTweetHtmlSnippet(state = {}) {
           showFooter: isLast,
           isContinuation: index > 0,
           quoteHtml: post.isMain ? quoteHtml : "",
+          bodyFontPx,
         });
       })
       .join("");
@@ -314,11 +345,12 @@ export function buildTweetHtmlSnippet(state = {}) {
           index < posts.length - 1 ? "margin-bottom:12px;" : "";
         const content = renderPostBlockHtml(post, {
           quoteHtml: post.isMain ? quoteHtml : "",
+          bodyFontPx,
         });
         return `<div style="${cardStyle}${marginBottom}">${content}</div>`;
       })
       .join("");
   }
 
-  return `<div style="max-width:520px;margin:12px auto;font-family:${FONT_STACK};box-sizing:border-box;">${innerHtml}</div>`;
+  return `<div style="max-width:540px;margin:12px auto;font-family:${FONT_STACK};box-sizing:border-box;">${innerHtml}</div>`;
 }

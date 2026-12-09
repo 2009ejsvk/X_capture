@@ -44,9 +44,17 @@ test("buildTweetHtmlSnippet generates inline-styled div card without table or st
     /<a href="https:\/\/example\.com\/post"[^>]*>https:\/\/example\.com\/post<\/a>/,
   );
   assert.match(html, /번역 텍스트/);
-  assert.match(html, /<svg width="16" height="16"/);
-  assert.match(html, /width="42" height="42"/);
-  assert.match(html, /max-width:42px;max-height:42px/);
+  assert.match(html, /<svg width="18" height="18"/);
+  assert.match(html, /<svg width="17" height="17"/);
+  assert.match(html, /width="44" height="44"/);
+  assert.match(html, /clip-path:circle\(50%\)/);
+  assert.match(html, /<span style="font-size:21px;/);
+  assert.match(html, /<small style="font-size:13px;/);
+  assert.match(html, /<small style="font-size:11px;/);
+  assert.ok(
+    html.indexOf("오전 11:55 · 2026년 12월 9일") < html.indexOf(">567<"),
+    "timestamp should appear before engagement counts like real X",
+  );
   assert.match(html, /x\.com\/tester\/status\/1234567890/);
   assert.doesNotMatch(
     html,
