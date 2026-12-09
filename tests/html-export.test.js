@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {
+  buildTweetHtmlSnippet,
+  escapeHtml,
+} from "../src/capture/html-export.js";
+import {
+  createInitialState,
+  createReplyParentState,
+} from "../src/domain/tweet-model.js";
+
+test("escapeHtml escapes special HTML characters", () => {
+  assert.equal(
+    escapeHtml(`<script>alert("x" & 'y')</script>`),
+    "&lt;script&gt;alert(&quot;x&quot; &amp; &#39;y&#39;)&lt;/script&gt;",
+  );
+});
+
+test("buildTweetHtmlSnippet generates inline-styled div card without table or style tags", () => {
+  const state = {
+    ...createInitialState(),
+    authorName: "테스터 <1>",
+    authorHandle: "@tester",
+    tweetText: "첫째 줄\n둘째 줄 https://example.com/post",
+    translationText: "번역 텍스트",
+    tweetDate: "오전 11:55 · 2026년 12월 9일",
+    sourceUrl: "https://x.com/tester/status/1234567890",
+    profileImageSrc: "https://pbs.twimg.com/profile_images/test_400x400.jpg",
+    replyCount: "12",
+    retweetCount: "34",
+    likeCount: "567",
+    bookmarkCount: "8",
+  };
+
+  const html = buildTweetHtmlSnippet(state);
+
+  assert.doesNotMatch(html, /<table\b/i);
+  assert.doesNotMatch(html, /<style\b/i);
+  assert.match(html, /테스터 &lt;1&gt;/);
+  assert.match(html, /@tester/);
+  assert.match(html, /첫째 줄<br>둘째 줄 /);
+  assert.match(
+    html,
+    /<a href="https:\/\/example\.com\/post"[^>]*>https:\/\/example\.com\/post<\/a>/,
+  );
+  assert.match(html, /번역 텍스트/);
+  assert.match(html, /<svg width="16" height="16"/);
+  assert.match(html, /width="42" height="42"/);
+  assert.match(html, /max-width:42px;max-height:42px/);
+  assert.match(html, /x\.com\/tester\/status\/1234567890/);
+  assert.doesNotMatch(
+    html,
+    /<a[^>]*href="https:\/\/x\.com\/tester\/status\/1234567890"/,
+  );
+});
+
+test("buildTweetHtmlSnippet renders quote card and respects preview text mode", () => {
+  const longText = "가".repeat(200);
+  const state = {
+    ...createInitialState(),
+    showQuote: true,
+    quoteAuthorName: "원문 작성자",
+    quoteAuthorHandle: "@quoted",
+    quoteText: longText,
+    quoteTextMode: "preview",
+  };
+
+  const html = buildTweetHtmlSnippet(state);
+
+  assert.match(html, /원문 작성자/);
+  assert.match(html, /@quoted/);
+  assert.match(html, /…/);
+  assert.doesNotMatch(html, new RegExp(longText));
+});
+
+test("buildTweetHtmlSnippet orders reply parents chronologically and merges same-author continuations", () => {
+  const state = {
+    ...createInitialState(),
+    authorName: "작성자",
+    authorHandle: "@same",
+    tweetText: "마지막 글",
+    threadLayout: "merged",
+    replyParents: [
+      createReplyParentState({
+        authorName: "작성자",
+        authorHandle: "@same",
+        text: "두 번째 글",
+      }),
+      createReplyParentState({
+        authorName: "작성자",
+        authorHandle: "@same",
+        text: "첫 번째 글",
+      }),
+    ],
+  };
+
+  const html = buildTweetHtmlSnippet(state);
+
+  const firstIndex = html.indexOf("첫 번째 글");
+  const secondIndex = html.indexOf("두 번째 글");
+  const lastIndex = html.indexOf("마지막 글");
+  assert.ok(
+    firstIndex > -1 && secondIndex > firstIndex && lastIndex > secondIndex,
+  );
+  // 같은 작성자 스레드 합치기에서는 작성자 핸들이 한 번만 헤더에 나온다.
+  assert.equal((html.match(/@same/g) || []).length, 1);
+});
+
+test("buildTweetHtmlSnippet includes visible media images and excludes hidden ones", () => {
+  const state = {
+    ...createInitialState(),
+    mediaLayout: "grid",
+    imageDataUrls: [
+      { src: "https://pbs.twimg.com/media/one.jpg", visible: true },
+      { src: "https://pbs.twimg.com/media/hidden.jpg", visible: false },
+      { src: "https://pbs.twimg.com/media/two.jpg", visible: true },
+    ],
+  };
+
+  const html = buildTweetHtmlSnippet(state);
+
+  assert.match(html, /https:\/\/pbs\.twimg\.com\/media\/one\.jpg/);
+  assert.match(html, /https:\/\/pbs\.twimg\.com\/media\/two\.jpg/);
+  assert.doesNotMatch(html, /hidden\.jpg/);
+});

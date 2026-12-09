@@ -2,6 +2,7 @@ import {
   captureElementsAsImages,
   waitForCaptureImages,
 } from "./src/capture.js?v=vertical-fill-20261203";
+import { buildTweetHtmlSnippet } from "./src/capture/html-export.js?v=vertical-fill-20261203";
 import { planTargetPages } from "./src/capture/pages.js?v=vertical-fill-20261203";
 import {
   enhanceSelectAsChips,
@@ -462,19 +463,14 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
     }
   }
 
-  async function copyThreadText() {
-    const text = renderer.getThreadText();
-    if (!text) {
-      setStatus("복사할 본문이 없습니다.", "error");
-      return;
-    }
-
+  async function copyStringToClipboard(value) {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(value);
+      return true;
     } catch (error) {
       // 클립보드 API 가 막힌 브라우저에서는 임시 입력칸을 선택해 복사한다.
       const helper = document.createElement("textarea");
-      helper.value = text;
+      helper.value = value;
       helper.setAttribute("readonly", "");
       helper.style.position = "fixed";
       helper.style.opacity = "0";
@@ -482,16 +478,44 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
       helper.select();
       const copied = document.execCommand("copy");
       helper.remove();
-      if (!copied) {
-        setStatus(
-          "복사하지 못했습니다. 브라우저의 복사 권한을 확인하세요.",
-          "error",
-        );
-        return;
-      }
+      return copied;
+    }
+  }
+
+  async function copyThreadText() {
+    const text = renderer.getThreadText();
+    if (!text) {
+      setStatus("복사할 본문이 없습니다.", "error");
+      return;
+    }
+
+    const copied = await copyStringToClipboard(text);
+    if (!copied) {
+      setStatus(
+        "복사하지 못했습니다. 브라우저의 복사 권한을 확인하세요.",
+        "error",
+      );
+      return;
     }
 
     setStatus(`본문을 복사했습니다. (${Array.from(text).length}자)`, "success");
+  }
+
+  async function copyThreadHtml() {
+    const html = buildTweetHtmlSnippet(state);
+    const copied = await copyStringToClipboard(html);
+    if (!copied) {
+      setStatus(
+        "HTML을 복사하지 못했습니다. 브라우저의 복사 권한을 확인하세요.",
+        "error",
+      );
+      return;
+    }
+
+    setStatus(
+      `HTML 태그를 복사했습니다. (${Array.from(html).length}자)`,
+      "success",
+    );
   }
 
   function closeSaveChoice() {
@@ -745,6 +769,7 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
       editCard(replyIndex === undefined ? "main" : Number(replyIndex));
     });
     elements.copyTextBtn.addEventListener("click", copyThreadText);
+    elements.copyHtmlBtn.addEventListener("click", copyThreadHtml);
     elements.openThreadBtn.addEventListener("click", () => {
       setEditorTab("reply");
       renderer.setEditingTarget(null);

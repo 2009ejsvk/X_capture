@@ -17,6 +17,7 @@ export function getElements() {
     exportScale: document.getElementById("exportScale"),
     previewFocusBtn: document.getElementById("previewFocusBtn"),
     copyTextBtn: document.getElementById("copyTextBtn"),
+    copyHtmlBtn: document.getElementById("copyHtmlBtn"),
     openThreadBtn: document.getElementById("openThreadBtn"),
     openStyleBtn: document.getElementById("openStyleBtn"),
     closeEditorSheetBtn: document.getElementById("closeEditorSheetBtn"),
