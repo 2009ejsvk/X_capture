@@ -2,26 +2,26 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=vertical-fill-20261203";
+} from "../domain/tweet-model.js?v=html-export-20261209";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=vertical-fill-20261203";
+} from "../media.js?v=html-export-20261209";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=vertical-fill-20261203";
+} from "../utils.js?v=html-export-20261209";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=vertical-fill-20261203";
+} from "../twitter-api.js?v=html-export-20261209";
 
 async function normalizeReplyParents(replyParentMetas, options = {}) {
   return await Promise.all(
@@ -46,6 +46,9 @@ async function normalizeReplyParents(replyParentMetas, options = {}) {
           ...normalizedMeta,
           authorHandle: normalizeHandle(normalizedMeta.authorHandle, ""),
           authorProfileImageSrc,
+          authorProfileImageRemoteUrl: String(
+            normalizedMeta.authorProfileImageUrl || "",
+          ).trim(),
           dataUrls,
         });
       }),
@@ -186,11 +189,15 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
 
   Object.assign(patch, {
     profileImageSrc,
+    profileImageRemoteUrl: String(profileImageUrl || "").trim(),
     imageDataUrls: normalizeMediaItems(mainImages),
     videoUrls: Array.isArray(videoUrls) ? videoUrls : [],
     quoteAuthorName: quoteMeta ? quoteMeta.authorName || "" : "",
     quoteAuthorHandle: quoteMeta ? quoteMeta.authorHandle || "" : "",
     quoteAuthorProfileImageSrc: quoteMeta ? quoteAuthorProfileImageSrc : "",
+    quoteAuthorProfileImageRemoteUrl: quoteMeta
+      ? String(quoteMeta.authorProfileImageUrl || "").trim()
+      : "",
     quoteText: quoteMeta ? quoteMeta.text || "" : "",
     quoteDataUrls: normalizeMediaItems(quoteImages),
     replyParents: replyParents.filter(hasRenderableReply),

@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./services/http.js?v=vertical-fill-20261203";
+import { fetchWithTimeout } from "./services/http.js?v=html-export-20261209";
 
 const imageSourceCache = new Map();
 const displayToRemoteUrl = new Map();
@@ -30,9 +30,11 @@ export function normalizeMediaItems(items) {
         return null;
       }
 
+      const remoteUrl = String(item.remoteUrl || "").trim();
       return {
         src,
         visible: item.visible !== false,
+        ...(remoteUrl ? { remoteUrl } : {}),
       };
     })
     .filter((item) => {
@@ -54,6 +56,10 @@ export function getVisibleMediaSrcs(items) {
   return normalizeMediaItems(items)
     .filter((item) => item.visible)
     .map((item) => item.src);
+}
+
+export function getVisibleMediaItems(items) {
+  return normalizeMediaItems(items).filter((item) => item.visible);
 }
 
 async function dataUrlFromRemoteImage(imageUrl, options = {}) {
@@ -141,7 +147,19 @@ export async function toDisplayImageSrcs(imageUrls, options = {}) {
   }
 
   const converted = await Promise.all(
-    uniqueUrls.map((url) => toDisplayImageSrc(url, options)),
+    uniqueUrls.map(async (url) => {
+      const displaySrc = await toDisplayImageSrc(url, options);
+      if (!displaySrc) {
+        return null;
+      }
+      return {
+        src: displaySrc,
+        visible: true,
+        ...(displaySrc !== url && /^https?:\/\//i.test(url)
+          ? { remoteUrl: url }
+          : {}),
+      };
+    }),
   );
   return normalizeMediaItems(converted.filter(Boolean));
 }

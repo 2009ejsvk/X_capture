@@ -1,25 +1,25 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=vertical-fill-20261203";
-import { createCaptureFilename } from "./src/capture/filename.js?v=vertical-fill-20261203";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=vertical-fill-20261203";
-import { planTargetPages } from "./src/capture/pages.js?v=vertical-fill-20261203";
+} from "./src/capture.js?v=html-export-20261209";
+import { createCaptureFilename } from "./src/capture/filename.js?v=html-export-20261209";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=html-export-20261209";
+import { planTargetPages } from "./src/capture/pages.js?v=html-export-20261209";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=vertical-fill-20261203";
-import { getElements } from "./src/app/elements.js?v=vertical-fill-20261203";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=vertical-fill-20261203";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=vertical-fill-20261203";
-import { createInitialState } from "./src/domain/tweet-model.js?v=vertical-fill-20261203";
+} from "./src/app/chips.js?v=html-export-20261209";
+import { getElements } from "./src/app/elements.js?v=html-export-20261209";
+import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=html-export-20261209";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=html-export-20261209";
+import { createInitialState } from "./src/domain/tweet-model.js?v=html-export-20261209";
 import {
   DEFAULT_MEDIA_LAYOUT,
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=vertical-fill-20261203";
-import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
+} from "./src/media.js?v=html-export-20261209";
+import { createRenderer } from "./src/render.js?v=html-export-20261209";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";

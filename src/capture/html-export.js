@@ -1,21 +1,21 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=vertical-fill-20261203";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=html-export-20261209";
 import {
   formatQuoteText,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=vertical-fill-20261203";
+} from "../domain/tweet-model.js?v=html-export-20261209";
 import {
-  getVisibleMediaSrcs,
+  getVisibleMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=vertical-fill-20261203";
-import { resolveSourceMeta } from "../render/source-meta.js?v=vertical-fill-20261203";
-import { tokenizeTextLinks } from "../render/text.js?v=vertical-fill-20261203";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=vertical-fill-20261203";
+} from "../media.js?v=html-export-20261209";
+import { resolveSourceMeta } from "../render/source-meta.js?v=html-export-20261209";
+import { tokenizeTextLinks } from "../render/text.js?v=html-export-20261209";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=html-export-20261209";
 import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "../utils.js?v=vertical-fill-20261203";
+} from "../utils.js?v=html-export-20261209";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
@@ -47,7 +47,10 @@ function isSafeHttpUrl(value) {
   return /^https?:\/\//i.test(url);
 }
 
-function toExportImageUrl(value) {
+function toExportImageUrl(value, fallbackRemoteUrl = "") {
+  if (isSafeHttpUrl(fallbackRemoteUrl)) {
+    return String(fallbackRemoteUrl).trim();
+  }
   const remoteUrl = resolveRemoteImageUrl(value);
   return isSafeHttpUrl(remoteUrl) ? remoteUrl : "";
 }
@@ -134,7 +137,7 @@ function formatRichTextHtml(value) {
     .join("");
 }
 
-function renderAvatarHtml(src, initialSeed, size = 44) {
+function renderAvatarHtml(src, initialSeed, size = 44, remoteUrl = "") {
   const initial = escapeHtml(
     String(initialSeed || "X")
       .trim()
@@ -143,7 +146,7 @@ function renderAvatarHtml(src, initialSeed, size = 44) {
   );
   // 모바일 커뮤니티 CSS가 border-radius를 덮어써도 원형이 유지되도록 clip-path를 함께 적용한다.
   const circleBoxStyle = `width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);overflow:hidden;flex-shrink:0;`;
-  const exportUrl = toExportImageUrl(src);
+  const exportUrl = toExportImageUrl(src, remoteUrl);
 
   if (exportUrl) {
     return `<div style="${circleBoxStyle}"><img src="${escapeHtml(exportUrl)}" width="${size}" height="${size}" alt="" style="width:${size}px;height:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);object-fit:cover;display:block;" /></div>`;
@@ -156,15 +159,18 @@ function renderXLogoHtml() {
   return `<span style="margin-left:auto;opacity:0.82;display:inline-flex;align-items:center;flex-shrink:0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block;"><path d="${X_LOGO_PATH}"></path></svg></span>`;
 }
 
-function renderMediaHtml(srcs, layout, altPrefix, tracker) {
-  if (!srcs.length) {
+function renderMediaHtml(mediaItems, layout, altPrefix, tracker) {
+  if (!mediaItems.length) {
     return "";
   }
 
   const normalizedLayout = normalizeMediaLayout(layout);
   const safeSrcs = [];
-  srcs.forEach((src) => {
-    const exportUrl = toExportImageUrl(src);
+  mediaItems.forEach((item) => {
+    const src = typeof item === "string" ? item : item && item.src;
+    const remoteUrl =
+      typeof item === "object" && item ? item.remoteUrl || "" : "";
+    const exportUrl = toExportImageUrl(src, remoteUrl);
     if (exportUrl) {
       safeSrcs.push(exportUrl);
     } else if (tracker && /^data:image\//i.test(String(src || "").trim())) {
@@ -238,18 +244,22 @@ function renderQuoteHtml(state, tracker) {
   const quoteHandle = normalizeHandle(state.quoteAuthorHandle, "");
   const quoteText = formatQuoteText(state.quoteText, state.quoteTextMode);
   const quoteMedia = state.showQuoteMedia
-    ? getVisibleMediaSrcs(state.quoteDataUrls)
+    ? getVisibleMediaItems(state.quoteDataUrls)
     : [];
 
   if (!quoteName && !quoteHandle && !quoteText && !quoteMedia.length) {
     return "";
   }
 
-  const avatarHtml = toExportImageUrl(state.quoteAuthorProfileImageSrc)
+  const avatarHtml = toExportImageUrl(
+    state.quoteAuthorProfileImageSrc,
+    state.quoteAuthorProfileImageRemoteUrl,
+  )
     ? renderAvatarHtml(
         state.quoteAuthorProfileImageSrc,
         quoteName || quoteHandle || "X",
         22,
+        state.quoteAuthorProfileImageRemoteUrl,
       )
     : "";
 
@@ -302,7 +312,7 @@ function renderPostBlockHtml(post, options = {}) {
 
   const headHtml = compactHeader
     ? ""
-    : `<div style="display:flex;align-items:center;gap:11px;margin-bottom:14px;">${renderAvatarHtml(post.avatarSrc, initialSeed, 44)}<div style="min-width:0;line-height:1.28;"><b style="font-size:16px;font-weight:700;display:block;word-break:break-word;">${escapeHtml(toDisplayText(displayName))}</b>${handle ? `<small style="font-size:13px;opacity:0.65;display:block;word-break:break-word;margin-top:1px;">${escapeHtml(toDisplayText(handle))}</small>` : ""}</div>${renderXLogoHtml()}</div>`;
+    : `<div style="display:flex;align-items:center;gap:11px;margin-bottom:14px;">${renderAvatarHtml(post.avatarSrc, initialSeed, 44, post.avatarRemoteUrl)}<div style="min-width:0;line-height:1.28;"><b style="font-size:16px;font-weight:700;display:block;word-break:break-word;">${escapeHtml(toDisplayText(displayName))}</b>${handle ? `<small style="font-size:13px;opacity:0.65;display:block;word-break:break-word;margin-top:1px;">${escapeHtml(toDisplayText(handle))}</small>` : ""}</div>${renderXLogoHtml()}</div>`;
 
   // 모바일 커뮤니티에서 div font-size가 덮어씌워지는 경우를 대비해 span에 본문 크기를 직접 지정한다.
   const bodyHtml = text
@@ -350,13 +360,14 @@ function buildOrderedPosts(state) {
         authorName: String(item.authorName || "").trim() || "답글",
         authorHandle: normalizeHandle(item.authorHandle, ""),
         avatarSrc: String(item.authorProfileImageSrc || "").trim(),
+        avatarRemoteUrl: String(item.authorProfileImageRemoteUrl || "").trim(),
         text: stripLeadingReplyMentions(
           String(item.text || "").replace(/\r\n/g, "\n"),
         ).trim(),
         translationText: String(item.translationText || "")
           .replace(/\r\n/g, "\n")
           .trim(),
-        media: state.showReplyMedia ? getVisibleMediaSrcs(item.dataUrls) : [],
+        media: state.showReplyMedia ? getVisibleMediaItems(item.dataUrls) : [],
         mediaLayout: normalizeMediaLayout(item.mediaLayout),
         replyCount: String(item.replyCount || "").trim() || "0",
         retweetCount: String(item.retweetCount || "").trim() || "0",
@@ -373,13 +384,14 @@ function buildOrderedPosts(state) {
     authorName: String(state.authorName || "").trim() || "X User",
     authorHandle: normalizeHandle(state.authorHandle, "@x"),
     avatarSrc: String(state.profileImageSrc || "").trim(),
+    avatarRemoteUrl: String(state.profileImageRemoteUrl || "").trim(),
     text: String(state.tweetText || "")
       .replace(/\r\n/g, "\n")
       .trim(),
     translationText: String(state.translationText || "")
       .replace(/\r\n/g, "\n")
       .trim(),
-    media: getVisibleMediaSrcs(state.imageDataUrls),
+    media: getVisibleMediaItems(state.imageDataUrls),
     mediaLayout: normalizeMediaLayout(state.mediaLayout),
     replyCount: String(state.replyCount || "").trim() || "0",
     retweetCount: String(state.retweetCount || "").trim() || "0",

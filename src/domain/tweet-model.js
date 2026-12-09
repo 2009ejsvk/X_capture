@@ -2,13 +2,13 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=vertical-fill-20261203";
+} from "../utils.js?v=html-export-20261209";
 import {
   DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=vertical-fill-20261203";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=vertical-fill-20261203";
+} from "../media.js?v=html-export-20261209";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=html-export-20261209";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
@@ -22,6 +22,7 @@ export function createInitialState() {
     quoteAuthorName: "",
     quoteAuthorHandle: "",
     quoteAuthorProfileImageSrc: "",
+    quoteAuthorProfileImageRemoteUrl: "",
     quoteText: "",
     quoteDataUrls: [],
     replyCount: "0",
@@ -39,6 +40,7 @@ export function createInitialState() {
     tweetText: "캡처할 트윗 본문이 여기에 표시됩니다.",
     translationText: "",
     profileImageSrc: "",
+    profileImageRemoteUrl: "",
     mediaLayout: DEFAULT_MEDIA_LAYOUT,
     imageDataUrls: [],
     videoUrls: [],
@@ -66,6 +68,9 @@ export function createReplyParentState(meta = {}) {
     bookmarkCount: String(meta.bookmarkCount || "").trim() || "0",
     mediaLayout: normalizeMediaLayout(meta.mediaLayout),
     authorProfileImageSrc: String(meta.authorProfileImageSrc || "").trim(),
+    authorProfileImageRemoteUrl: String(
+      meta.authorProfileImageRemoteUrl || "",
+    ).trim(),
     dataUrls: normalizeMediaItems(meta.dataUrls),
   };
 }

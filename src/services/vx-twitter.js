@@ -7,13 +7,13 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=vertical-fill-20261203";
-import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=vertical-fill-20261203";
+} from "../utils.js?v=html-export-20261209";
+import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=html-export-20261209";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=vertical-fill-20261203";
-import { fetchWithTimeout } from "./http.js?v=vertical-fill-20261203";
+} from "../media.js?v=html-export-20261209";
+import { fetchWithTimeout } from "./http.js?v=html-export-20261209";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {

@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./http.js?v=vertical-fill-20261203";
+import { fetchWithTimeout } from "./http.js?v=html-export-20261209";
 
 export function parseOembedHtml(html) {
   const parser = new DOMParser();
