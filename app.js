@@ -2,7 +2,7 @@ import {
   captureElementsAsImages,
   waitForCaptureImages,
 } from "./src/capture.js?v=vertical-fill-20261203";
-import { buildTweetHtmlSnippet } from "./src/capture/html-export.js?v=vertical-fill-20261203";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=vertical-fill-20261203";
 import { planTargetPages } from "./src/capture/pages.js?v=vertical-fill-20261203";
 import {
   enhanceSelectAsChips,
@@ -502,7 +502,7 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
   }
 
   async function copyThreadHtml() {
-    const html = buildTweetHtmlSnippet(state);
+    const { html, omittedLocalImages } = buildTweetHtmlExport(state);
     const copied = await copyStringToClipboard(html);
     if (!copied) {
       setStatus(
@@ -512,8 +512,11 @@ import { createRenderer } from "./src/render.js?v=vertical-fill-20261203";
       return;
     }
 
+    const suffix = omittedLocalImages
+      ? ` · 직접 올린 이미지 ${omittedLocalImages}장은 글쓰기에서 따로 첨부하세요.`
+      : "";
     setStatus(
-      `HTML 태그를 복사했습니다. (${Array.from(html).length}자)`,
+      `HTML 태그를 복사했습니다. (${Array.from(html).length}자${suffix})`,
       "success",
     );
   }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  buildTweetHtmlExport,
   buildTweetHtmlSnippet,
   escapeHtml,
 } from "../src/capture/html-export.js";
@@ -130,4 +131,20 @@ test("buildTweetHtmlSnippet includes visible media images and excludes hidden on
   assert.match(html, /https:\/\/pbs\.twimg\.com\/media\/one\.jpg/);
   assert.match(html, /https:\/\/pbs\.twimg\.com\/media\/two\.jpg/);
   assert.doesNotMatch(html, /hidden\.jpg/);
+});
+
+test("buildTweetHtmlExport omits local data URLs and reports count", () => {
+  const state = {
+    ...createInitialState(),
+    imageDataUrls: [
+      { src: "data:image/png;base64,iVBORw0KGgo=", visible: true },
+      { src: "https://pbs.twimg.com/media/remote.jpg", visible: true },
+    ],
+  };
+
+  const result = buildTweetHtmlExport(state);
+
+  assert.equal(result.omittedLocalImages, 1);
+  assert.doesNotMatch(result.html, /data:image\//);
+  assert.match(result.html, /https:\/\/pbs\.twimg\.com\/media\/remote\.jpg/);
 });

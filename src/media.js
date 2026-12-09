@@ -1,6 +1,7 @@
 import { fetchWithTimeout } from "./services/http.js?v=vertical-fill-20261203";
 
 const imageSourceCache = new Map();
+const displayToRemoteUrl = new Map();
 
 export const DEFAULT_MEDIA_LAYOUT = "vertical";
 
@@ -84,6 +85,18 @@ async function dataUrlFromRemoteImage(imageUrl, options = {}) {
 
 export function clearImageSourceCache() {
   imageSourceCache.clear();
+  displayToRemoteUrl.clear();
+}
+
+export function resolveRemoteImageUrl(src) {
+  const value = String(src || "").trim();
+  if (!value) {
+    return "";
+  }
+  if (/^https?:\/\//i.test(value)) {
+    return value;
+  }
+  return displayToRemoteUrl.get(value) || "";
 }
 
 export async function toDisplayImageSrc(imageUrl, options = {}) {
@@ -103,6 +116,9 @@ export async function toDisplayImageSrc(imageUrl, options = {}) {
       if (!dataUrl) {
         imageSourceCache.delete(normalizedUrl);
         return normalizedUrl;
+      }
+      if (/^https?:\/\//i.test(normalizedUrl)) {
+        displayToRemoteUrl.set(dataUrl, normalizedUrl);
       }
       return dataUrl;
     },

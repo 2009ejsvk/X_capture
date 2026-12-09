@@ -6,6 +6,7 @@ import {
 import {
   getVisibleMediaSrcs,
   normalizeMediaLayout,
+  resolveRemoteImageUrl,
 } from "../media.js?v=vertical-fill-20261203";
 import { resolveSourceMeta } from "../render/source-meta.js?v=vertical-fill-20261203";
 import { tokenizeTextLinks } from "../render/text.js?v=vertical-fill-20261203";
@@ -41,14 +42,14 @@ export function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-function isSafeImageSrc(value) {
-  const src = String(value || "").trim();
-  return /^(https?:\/\/|data:image\/)/i.test(src);
-}
-
 function isSafeHttpUrl(value) {
   const url = String(value || "").trim();
   return /^https?:\/\//i.test(url);
+}
+
+function toExportImageUrl(value) {
+  const remoteUrl = resolveRemoteImageUrl(value);
+  return isSafeHttpUrl(remoteUrl) ? remoteUrl : "";
 }
 
 function resolveBodyFontPx(captureFontSize) {
@@ -78,9 +79,10 @@ function renderAvatarHtml(src, initialSeed, size = 44) {
   );
   // 모바일 커뮤니티 CSS가 border-radius를 덮어써도 원형이 유지되도록 clip-path를 함께 적용한다.
   const circleBoxStyle = `width:${size}px;height:${size}px;min-width:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);overflow:hidden;flex-shrink:0;`;
+  const exportUrl = toExportImageUrl(src);
 
-  if (isSafeImageSrc(src)) {
-    return `<div style="${circleBoxStyle}"><img src="${escapeHtml(src)}" width="${size}" height="${size}" alt="" style="width:${size}px;height:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);object-fit:cover;display:block;" /></div>`;
+  if (exportUrl) {
+    return `<div style="${circleBoxStyle}"><img src="${escapeHtml(exportUrl)}" width="${size}" height="${size}" alt="" style="width:${size}px;height:${size}px;max-width:${size}px;max-height:${size}px;border-radius:9999px;clip-path:circle(50%);object-fit:cover;display:block;" /></div>`;
   }
   const fontSize = Math.max(12, Math.round(size * 0.42));
   return `<div style="${circleBoxStyle}background:linear-gradient(135deg,${ACCENT_COLOR},#0284c7);color:#ffffff;font-weight:700;font-size:${fontSize}px;display:flex;align-items:center;justify-content:center;">${initial}</div>`;
@@ -90,13 +92,21 @@ function renderXLogoHtml() {
   return `<span style="margin-left:auto;opacity:0.82;display:inline-flex;align-items:center;flex-shrink:0;"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" style="display:block;"><path d="${X_LOGO_PATH}"></path></svg></span>`;
 }
 
-function renderMediaHtml(srcs, layout, altPrefix) {
+function renderMediaHtml(srcs, layout, altPrefix, tracker) {
   if (!srcs.length) {
     return "";
   }
 
   const normalizedLayout = normalizeMediaLayout(layout);
-  const safeSrcs = srcs.filter(isSafeImageSrc);
+  const safeSrcs = [];
+  srcs.forEach((src) => {
+    const exportUrl = toExportImageUrl(src);
+    if (exportUrl) {
+      safeSrcs.push(exportUrl);
+    } else if (tracker && /^data:image\//i.test(String(src || "").trim())) {
+      tracker.omittedLocalImages += 1;
+    }
+  });
   if (!safeSrcs.length) {
     return "";
   }
@@ -155,7 +165,7 @@ function renderSourceUrlHtml(sourceUrl) {
   return `<div style="padding-top:8px;border-top:1px solid ${DIVIDER_BORDER};"><small style="font-size:11px;opacity:0.46;word-break:break-all;line-height:1.3;display:block;">${escapeHtml(displayUrl)}</small></div>`;
 }
 
-function renderQuoteHtml(state) {
+function renderQuoteHtml(state, tracker) {
   if (!state.showQuote) {
     return "";
   }
@@ -171,7 +181,7 @@ function renderQuoteHtml(state) {
     return "";
   }
 
-  const avatarHtml = isSafeImageSrc(state.quoteAuthorProfileImageSrc)
+  const avatarHtml = toExportImageUrl(state.quoteAuthorProfileImageSrc)
     ? renderAvatarHtml(
         state.quoteAuthorProfileImageSrc,
         quoteName || quoteHandle || "X",
@@ -184,15 +194,16 @@ function renderQuoteHtml(state) {
       ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avatarHtml}<div style="line-height:1.3;"><b style="font-size:14px;font-weight:700;">${escapeHtml(toDisplayText(quoteName || "인용 글"))}</b>${quoteHandle ? ` <small style="font-size:12px;opacity:0.65;">${escapeHtml(toDisplayText(quoteHandle))}</small>` : ""}</div></div>`
       : "";
 
-  const textHtml = quoteText
-    ? `<div style="line-height:1.5;word-break:break-word;margin-bottom:${quoteMedia.length ? "10px" : "0"};"><span style="font-size:15px;line-height:1.5;">${formatRichTextHtml(quoteText)}</span></div>`
-    : "";
-
   const mediaHtml = renderMediaHtml(
     quoteMedia,
     state.quoteMediaLayout,
     "인용 트윗 이미지",
+    tracker,
   );
+
+  const textHtml = quoteText
+    ? `<div style="line-height:1.5;word-break:break-word;margin-bottom:${mediaHtml ? "10px" : "0"};"><span style="font-size:15px;line-height:1.5;">${formatRichTextHtml(quoteText)}</span></div>`
+    : "";
 
   return `<div style="border:1px solid ${CARD_BORDER};border-radius:14px;padding:12px 14px;margin-bottom:14px;">${headHtml}${textHtml}${mediaHtml}</div>`;
 }
@@ -205,6 +216,7 @@ function renderPostBlockHtml(post, options = {}) {
     isContinuation = false,
     quoteHtml = "",
     bodyFontPx = BODY_FONT_PX.xlarge,
+    tracker = null,
   } = options;
 
   const displayName = String(post.authorName || "").trim() || "X User";
@@ -216,6 +228,7 @@ function renderPostBlockHtml(post, options = {}) {
     post.media || [],
     post.mediaLayout,
     "트윗 이미지",
+    tracker,
   );
 
   const headHtml = compactHeader
@@ -310,9 +323,10 @@ function buildOrderedPosts(state) {
   return posts;
 }
 
-export function buildTweetHtmlSnippet(state = {}) {
+export function buildTweetHtmlExport(state = {}) {
+  const tracker = { omittedLocalImages: 0 };
   const posts = buildOrderedPosts(state);
-  const quoteHtml = renderQuoteHtml(state);
+  const quoteHtml = renderQuoteHtml(state, tracker);
   const bodyFontPx = resolveBodyFontPx(state.captureFontSize);
   const isMerged = state.threadLayout === "merged" && posts.length > 1;
   const cardStyle = `border:1px solid ${CARD_BORDER};border-radius:16px;padding:18px 18px 14px;box-sizing:border-box;`;
@@ -334,6 +348,7 @@ export function buildTweetHtmlSnippet(state = {}) {
           isContinuation: index > 0,
           quoteHtml: post.isMain ? quoteHtml : "",
           bodyFontPx,
+          tracker,
         });
       })
       .join("");
@@ -346,11 +361,19 @@ export function buildTweetHtmlSnippet(state = {}) {
         const content = renderPostBlockHtml(post, {
           quoteHtml: post.isMain ? quoteHtml : "",
           bodyFontPx,
+          tracker,
         });
         return `<div style="${cardStyle}${marginBottom}">${content}</div>`;
       })
       .join("");
   }
 
-  return `<div style="max-width:540px;margin:12px auto;font-family:${FONT_STACK};box-sizing:border-box;">${innerHtml}</div>`;
+  return {
+    html: `<div style="max-width:540px;margin:12px auto;font-family:${FONT_STACK};box-sizing:border-box;">${innerHtml}</div>`,
+    omittedLocalImages: tracker.omittedLocalImages,
+  };
+}
+
+export function buildTweetHtmlSnippet(state = {}) {
+  return buildTweetHtmlExport(state).html;
 }
