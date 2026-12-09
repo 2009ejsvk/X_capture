@@ -378,23 +378,6 @@
                   <option value="grid">두 칸 격자</option>
                 </select>
               </div>
-              <div class="field-group">
-                <label for="communityMediaHtml"
-                  >커뮤니티 업로드 태그 <small>HTML 복사 전용</small></label
-                >
-                <textarea
-                  id="communityMediaHtml"
-                  rows="3"
-                  placeholder="루리웹 등에 올린 &lt;video ...&gt; 또는 &lt;img ...&gt; 태그를 그대로 붙여넣으면 HTML 복사 시 카드 안에 자동 삽입됩니다."
-                ></textarea>
-                <button
-                  id="clearCommunityMediaBtn"
-                  class="btn btn-ghost btn-small"
-                  type="button"
-                >
-                  태그 비우기
-                </button>
-              </div>
             </div>
           </section>
 
@@ -753,6 +736,51 @@
             </footer>
           </article>
         </div>
+
+        <details
+          id="communityMediaSection"
+          class="editor-subsection community-media-box"
+        >
+          <summary>
+            <span>루리웹 영상·이미지 태그 합치기</span>
+            <small id="communityMediaBadge">HTML 복사 시 카드 안에 삽입</small>
+          </summary>
+          <div class="editor-subsection-content community-media-content">
+            <p class="settings-hint">
+              1) 루리웹 글쓰기에 영상·이미지를 올린 뒤 HTML 모드에서 나온
+              <code>&lt;video ...&gt;</code> 또는
+              <code>&lt;img ...&gt;</code> 태그를 통째로 복사하세요.<br />
+              2) 아래 칸에 붙여넣고 <b>합쳐서 HTML 복사</b>를 누르면 카드 안에
+              자동으로 들어갑니다.
+            </p>
+            <textarea
+              id="communityMediaHtml"
+              rows="3"
+              placeholder='예: &lt;p&gt;&lt;video ... src="https://i1.ruliweb.com/...mp4"&gt;&lt;/video&gt;&lt;/p&gt;'
+            ></textarea>
+            <p
+              id="communityMediaStatus"
+              class="settings-hint"
+              aria-live="polite"
+            ></p>
+            <div class="community-media-actions">
+              <button
+                id="copyMergedHtmlBtn"
+                class="btn btn-accent btn-small"
+                type="button"
+              >
+                합쳐서 HTML 복사
+              </button>
+              <button
+                id="clearCommunityMediaBtn"
+                class="btn btn-ghost btn-small"
+                type="button"
+              >
+                비우기
+              </button>
+            </div>
+          </div>
+        </details>
       </section>
 
       <div class="actions">

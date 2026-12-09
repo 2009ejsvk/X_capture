@@ -2390,3 +2390,18 @@ body.is-capturing-card .capture-reply-list .tweet-original-url {
 .save-choice-card .btn.hidden {
   display: none;
 }
+
+.community-media-box {
+  margin-top: 12px;
+}
+
+.community-media-content {
+  display: grid;
+  gap: 8px;
+}
+
+.community-media-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}

@@ -3,7 +3,10 @@ import {
   waitForCaptureImages,
 } from "./src/capture.js?v=html-export-20261209";
 import { createCaptureFilename } from "./src/capture/filename.js?v=html-export-20261209";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=html-export-20261209";
+import {
+  buildTweetHtmlExport,
+  parseCommunityMediaTags,
+} from "./src/capture/html-export.js?v=html-export-20261209";
 import { planTargetPages } from "./src/capture/pages.js?v=html-export-20261209";
 import {
   enhanceSelectAsChips,
@@ -161,6 +164,35 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     });
   }
 
+  function updateCommunityMediaFeedback() {
+    const items = parseCommunityMediaTags(state.communityMediaHtml);
+    const videoCount = items.filter((item) => item.type === "video").length;
+    const imageCount = items.filter((item) => item.type === "image").length;
+    const parts = [];
+    if (videoCount) {
+      parts.push(`영상 ${videoCount}개`);
+    }
+    if (imageCount) {
+      parts.push(`이미지 ${imageCount}장`);
+    }
+
+    if (elements.communityMediaBadge) {
+      elements.communityMediaBadge.textContent = parts.length
+        ? `${parts.join(" · ")} 인식됨`
+        : "HTML 복사 시 카드 안에 삽입";
+    }
+    if (elements.communityMediaStatus) {
+      if (parts.length) {
+        elements.communityMediaStatus.textContent = `인식 완료: ${parts.join(", ")} — 아래 [합쳐서 HTML 복사]를 누르면 카드 안에 바로 들어갑니다.`;
+      } else if (String(state.communityMediaHtml || "").trim()) {
+        elements.communityMediaStatus.textContent =
+          "인식된 http(s) 영상·이미지 주소가 없습니다. 루리웹 HTML 모드의 <video> 또는 <img> 태그를 그대로 붙여넣어 주세요.";
+      } else {
+        elements.communityMediaStatus.textContent = "";
+      }
+    }
+  }
+
   function syncFromEditors() {
     const captureSettings = normalizeCaptureSettings({
       stylePreset: elements.stylePreset.value,
@@ -186,6 +218,7 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     state.mediaLayout = normalizeMediaLayout(elements.mediaLayout.value);
     if (elements.communityMediaHtml) {
       state.communityMediaHtml = elements.communityMediaHtml.value;
+      updateCommunityMediaFeedback();
     }
     state.threadLayout =
       elements.threadLayout.value === "merged" ? "merged" : "separate";
@@ -774,9 +807,13 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
         if (elements.communityMediaHtml) {
           elements.communityMediaHtml.value = "";
         }
+        updateCommunityMediaFeedback();
         scheduleDraftSave();
         setStatus("커뮤니티 업로드 태그를 비웠습니다.");
       });
+    }
+    if (elements.copyMergedHtmlBtn) {
+      elements.copyMergedHtmlBtn.addEventListener("click", copyThreadHtml);
     }
     elements.threadLayout.addEventListener("change", syncFromEditors);
     elements.showReplyToggle.addEventListener("change", syncFromEditors);
@@ -994,4 +1031,5 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   setEditorTab(activeEditorTab);
   renderPreview();
   restoreDraft();
+  updateCommunityMediaFeedback();
 })();
