@@ -1,27 +1,25 @@
-import { getVisibleMediaSrcs } from "../media.js?v=post-editor-20261210";
+import { getVisibleMediaSrcs } from "../media.js?v=quote-controls-20261210";
 import {
   normalizeHandle,
-  stripLeadingReplyMentions,
   toDisplayText,
-} from "../utils.js?v=post-editor-20261210";
-import { createTweetActionItem } from "./action-item.js?v=post-editor-20261210";
-import { populateTweetMedia } from "./media.js?v=post-editor-20261210";
-import { resolveSourceMeta } from "./source-meta.js?v=post-editor-20261210";
-import { renderTextWithLinks } from "./text.js?v=post-editor-20261210";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=post-editor-20261210";
+} from "../utils.js?v=quote-controls-20261210";
+import { createTweetActionItem } from "./action-item.js?v=quote-controls-20261210";
+import { populateTweetMedia } from "./media.js?v=quote-controls-20261210";
+import { resolveSourceMeta } from "./source-meta.js?v=quote-controls-20261210";
+import { renderTextWithLinks } from "./text.js?v=quote-controls-20261210";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=quote-controls-20261210";
 
-export function createReplyTweetCard(item, options) {
-  const authorName = String((item && item.authorName) || "").trim();
-  const authorHandle = normalizeHandle(item && item.authorHandle, "");
-  const body = String((item && item.text) || "").replace(/\r\n/g, "\n");
-  const text = (
-    item.linkedPost ? body : stripLeadingReplyMentions(body)
-  ).trim();
-  const translation = String((item && item.translationText) || "")
+export function createTweetCard(item) {
+  const authorName = String(item.authorName || "").trim();
+  const authorHandle = normalizeHandle(item.authorHandle, "");
+  const text = String(item.tweetText || "")
     .replace(/\r\n/g, "\n")
     .trim();
-  const avatarSrc = String((item && item.authorProfileImageSrc) || "").trim();
-  const media = getVisibleMediaSrcs(item && item.dataUrls);
+  const translation = String(item.translationText || "")
+    .replace(/\r\n/g, "\n")
+    .trim();
+  const avatarSrc = String(item.profileImageSrc || "").trim();
+  const media = getVisibleMediaSrcs(item.imageDataUrls);
   const tweetDate = String((item && item.tweetDate) || "").trim() || "날짜";
   const replyCount = String((item && item.replyCount) || "").trim() || "0";
   const retweetCount = String((item && item.retweetCount) || "").trim() || "0";
@@ -29,8 +27,8 @@ export function createReplyTweetCard(item, options) {
   const bookmarkCount =
     String((item && item.bookmarkCount) || "").trim() || "0";
   const { sourceHost } = resolveSourceMeta(item && item.sourceUrl);
-  const cardLabel = authorName || authorHandle || "답글";
-  const displayName = authorName || "답글";
+  const cardLabel = authorName || authorHandle || "X User";
+  const displayName = authorName || "X User";
   const initialSeed = authorName || authorHandle.replace(/^@/, "") || "X";
 
   const article = document.createElement("article");
@@ -104,7 +102,7 @@ export function createReplyTweetCard(item, options) {
 
   const translationBox = document.createElement("section");
   translationBox.className = "tweet-translation";
-  translationBox.setAttribute("aria-label", "답글 번역");
+  translationBox.setAttribute("aria-label", "본문 번역");
   const translationTextNode = document.createElement("p");
   translationTextNode.className = "tweet-translation-text";
   if (translation) {
@@ -117,15 +115,15 @@ export function createReplyTweetCard(item, options) {
 
   const mediaBox = document.createElement("div");
   mediaBox.className = "tweet-media hidden";
-  mediaBox.setAttribute("aria-label", "답글 첨부 이미지 목록");
-  if (options.showReplyMedia) {
-    populateTweetMedia(mediaBox, media, "답글 이미지", options.mediaLayout);
+  mediaBox.setAttribute("aria-label", "첨부 이미지 목록");
+  if (item.showImages !== false) {
+    populateTweetMedia(mediaBox, media, "트윗 첨부 이미지", item.mediaLayout);
   }
   article.appendChild(mediaBox);
 
   const actions = document.createElement("div");
   actions.className = "tweet-actions";
-  actions.setAttribute("aria-label", "답글 반응 수치");
+  actions.setAttribute("aria-label", "게시글 반응 수치");
   actions.appendChild(
     createTweetActionItem(tweetActionIconPaths.reply, replyCount),
   );

@@ -1,37 +1,32 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=post-editor-20261210";
-import { createCaptureFilename } from "./src/capture/filename.js?v=post-editor-20261210";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=post-editor-20261210";
-import { planTargetPages } from "./src/capture/pages.js?v=post-editor-20261210";
+} from "./src/capture.js?v=quote-controls-20261210";
+import { createCaptureFilename } from "./src/capture/filename.js?v=quote-controls-20261210";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=quote-controls-20261210";
+import { planTargetPages } from "./src/capture/pages.js?v=quote-controls-20261210";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=post-editor-20261210";
-import { getElements } from "./src/app/elements.js?v=post-editor-20261210";
+} from "./src/app/chips.js?v=quote-controls-20261210";
+import { getElements } from "./src/app/elements.js?v=quote-controls-20261210";
 import {
   getTweetUrls,
   loadTweetBatch,
-  toLinkedPost,
-} from "./src/app/tweet-loader.js?v=post-editor-20261210";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=post-editor-20261210";
+} from "./src/app/tweet-loader.js?v=quote-controls-20261210";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=quote-controls-20261210";
 import {
   createInitialState,
-  EMPTY_POST_TEXT,
-} from "./src/domain/tweet-model.js?v=post-editor-20261210";
+  createPost,
+  hasPostEdits,
+  restorePostDraft,
+} from "./src/domain/tweet-model.js?v=quote-controls-20261210";
 import {
-  getOrderedPosts,
-  movePost,
-  setPostOrder,
-} from "./src/domain/post-order.js?v=post-editor-20261210";
-import {
-  DEFAULT_MEDIA_LAYOUT,
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=post-editor-20261210";
-import { createRenderer } from "./src/render.js?v=post-editor-20261210";
+} from "./src/media.js?v=quote-controls-20261210";
+import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -42,12 +37,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   const state = createInitialState();
   const renderer = createRenderer(elements, state, {
     onStateChange: scheduleDraftSave,
-    onSaveCard: (stateIndex) => saveSingleCard(stateIndex),
     onCopyPostHtml: copyThreadHtml,
     onPreviewPostHtml: openHtmlPreview,
     onMovePost: moveOrderedPost,
-    onEditMainPost: () => editCard("main"),
-    onEditTargetChange: scrollEditedCardIntoView,
+    onEditPost: editCard,
   });
   const desktopQuery = window.matchMedia("(min-width: 980px)");
   let toastTimer = 0;
@@ -66,13 +59,9 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
 
   function refreshThreadControls() {
     const retryCount = getPendingPosts().length;
-    const replyCount = state.replyParents.length - retryCount;
-    elements.openThreadBtn.classList.toggle(
-      "hidden",
-      !state.replyParents.length,
-    );
-    elements.openThreadBtn.textContent = `글 목록 ${replyCount + 1}`;
-    elements.saveMainOnlyBtn.classList.toggle("hidden", !replyCount);
+    const postCount = state.posts.length - retryCount;
+    elements.openThreadBtn.classList.toggle("hidden", state.posts.length < 2);
+    elements.openThreadBtn.textContent = `글 목록 ${postCount}`;
     elements.fetchBtn.textContent = hasWorkingPost() ? "링크 추가" : "불러오기";
     elements.retryPostsBtn.classList.toggle("hidden", !retryCount);
     elements.retryPostsBtn.textContent = `실패한 링크 다시 시도 (${retryCount})`;
@@ -92,9 +81,9 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
 
   function setEditorTab(nextTab) {
     const tabs = {
-      post: [elements.editorPostTab, elements.mainEditorSection],
+      post: [elements.editorPostTab, elements.postEditorSection],
       media: [elements.editorMediaTab, elements.mediaEditorSection],
-      reply: [elements.editorReplyTab, elements.replyEditorSection],
+      list: [elements.editorListTab, elements.postListSection],
     };
     const requestedTab = tabs[nextTab];
     activeEditorTab =
@@ -160,7 +149,6 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
 
   function closeSheet() {
     delete document.body.dataset.sheet;
-    renderer.setEditingTarget(null);
   }
 
   function scrollEditedCardIntoView() {
@@ -193,28 +181,40 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     }
   }
 
-  // target: "main" 또는 이전 글의 stateIndex.
-  function editCard(target) {
-    setEditorTab(target === "main" ? "post" : "reply");
-    renderer.setEditingTarget(target);
+  function editCard(post) {
+    if (!post || post.pendingUrl) {
+      return;
+    }
+    renderer.setEditingTarget(post);
+    elements.imageInput.value = "";
+    elements.quoteImageInput.value = "";
+    applyStateToInputs();
+    setEditorTab("post");
+    renderPreview();
     openSheet("editor");
+    elements.editorPanel.scrollTop = 0;
     if (!desktopQuery.matches) {
       scrollEditedCardIntoView();
     }
-    window.requestAnimationFrame(() => {
-      const openEditor =
-        target === "main" ? null : renderer.getOpenReplyEditor();
-      if (openEditor) {
-        scrollWithin(elements.editorPanel, openEditor.firstElementChild);
-      } else {
-        elements.editorPanel.scrollTop = 0;
-      }
-    });
+    scheduleDraftSave();
   }
 
   function syncFromEditors(event) {
-    if (event?.currentTarget === elements.tweetDate) {
-      state.hasManualPost = true;
+    const post = renderer.getEditingTarget();
+    const input = event.currentTarget;
+    if (input === elements.tweetDate) {
+      post.dateEdited = true;
+    }
+    if (input === elements.mediaLayout || input === elements.quoteMediaLayout) {
+      post[input.id] = normalizeMediaLayout(input.value);
+    } else if (input === elements.showImagesToggle) {
+      post.showImages = input.checked;
+    } else if (input === elements.showQuoteToggle) {
+      post.showQuote = input.checked;
+    } else if (input === elements.showQuoteMediaToggle) {
+      post.showQuoteMedia = input.checked;
+    } else if (Object.hasOwn(post, input.id)) {
+      post[input.id] = input.value;
     }
     const captureSettings = normalizeCaptureSettings({
       stylePreset: elements.stylePreset.value,
@@ -228,30 +228,9 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
       exportScale: elements.exportScale.value,
     });
 
-    state.authorName = elements.authorName.value;
-    state.authorHandle = elements.authorHandle.value;
-    state.tweetDate = elements.tweetDate.value;
-    state.tweetText = elements.tweetText.value;
-    state.translationText = elements.translationText.value;
-    state.replyCount = elements.replyCount.value;
-    state.retweetCount = elements.retweetCount.value;
-    state.likeCount = elements.likeCount.value;
-    state.bookmarkCount = elements.bookmarkCount.value;
-    state.mediaLayout = normalizeMediaLayout(elements.mediaLayout.value);
     state.threadLayout =
       elements.threadLayout.value === "merged" ? "merged" : "separate";
-    state.showReply = Boolean(elements.showReplyToggle.checked);
-    state.showReplyMedia = Boolean(elements.showReplyMediaToggle.checked);
-    state.showQuote = Boolean(elements.showQuoteToggle.checked);
-    state.showQuoteMedia = Boolean(elements.showQuoteMediaToggle.checked);
-    state.quoteTextMode =
-      elements.quoteTextMode.value === "preview" ? "preview" : "full";
-    state.quoteMediaLayout = normalizeMediaLayout(
-      elements.quoteMediaLayout.value,
-    );
-    state.quoteAuthorName = elements.quoteAuthorName.value;
-    state.quoteAuthorHandle = elements.quoteAuthorHandle.value;
-    state.quoteText = elements.quoteText.value;
+    state.showAllQuotes = elements.showAllQuotesToggle.checked;
     Object.assign(state, captureSettings);
     renderPreview();
     refreshThreadControls();
@@ -274,13 +253,17 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
 
   function writeDraft() {
     draftSaveTimer = 0;
-    const snapshot = { ...state, sourceUrlInput: elements.tweetUrl.value };
+    const snapshot = {
+      ...state,
+      sourceUrlInput: elements.tweetUrl.value,
+      selectedPostIndex: state.posts.indexOf(renderer.getEditingTarget()),
+    };
 
     try {
       window.localStorage.setItem(DRAFT_KEY, JSON.stringify(snapshot));
       return;
-    } catch (error) {
-      // Image data URLs are the only realistic way to blow the storage quota.
+    } catch {
+      // Image data URLs can exceed the storage quota.
     }
 
     try {
@@ -288,25 +271,17 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
         DRAFT_KEY,
         JSON.stringify({
           ...snapshot,
-          profileImageSrc: "",
-          imageDataUrls: [],
-          quoteDataUrls: [],
-          quoteAuthorProfileImageSrc: "",
-          replyParents: (Array.isArray(snapshot.replyParents)
-            ? snapshot.replyParents
-            : []
-          ).map((item) => ({
-            ...item,
-            dataUrls: [],
-            authorProfileImageSrc: "",
-            ...(item.quote && {
-              quote: {
-                ...item.quote,
-                quoteDataUrls: [],
-                quoteAuthorProfileImageSrc: "",
-              },
-            }),
-          })),
+          posts: snapshot.posts.map((post) =>
+            post.pendingUrl
+              ? post
+              : {
+                  ...post,
+                  profileImageSrc: "",
+                  imageDataUrls: [],
+                  quoteDataUrls: [],
+                  quoteAuthorProfileImageSrc: "",
+                },
+          ),
           imagesOmitted: true,
         }),
       );
@@ -346,8 +321,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
       return;
     }
 
-    const { sourceUrlInput, imagesOmitted, ...draftState } = draft;
-    Object.assign(state, createInitialState(), draftState);
+    const { sourceUrlInput, imagesOmitted, selectedPostIndex, ...draftState } =
+      draft;
+    Object.assign(state, restorePostDraft(draftState));
+    renderer.setEditingTarget(state.posts[selectedPostIndex]);
     if (typeof sourceUrlInput === "string") {
       elements.tweetUrl.value = sourceUrlInput;
     }
@@ -362,36 +339,15 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   function hasWorkingPost() {
-    return Boolean(
-      state.sourceUrl ||
-      state.inputUrl ||
-      state.hasManualPost ||
-      state.tweetText !== EMPTY_POST_TEXT ||
-      state.translationText ||
-      state.authorName !== "X User" ||
-      state.authorHandle !== "@x" ||
-      state.profileImageSrc ||
-      state.communityMediaHtml ||
-      state.imageDataUrls.length ||
-      state.quoteText ||
-      state.quoteAuthorName ||
-      state.quoteAuthorHandle ||
-      state.quoteDataUrls.length ||
-      [
-        state.replyCount,
-        state.retweetCount,
-        state.likeCount,
-        state.bookmarkCount,
-      ].some((count) => count !== "0"),
-    );
+    return state.posts.some((post) => !post.pendingUrl && hasPostEdits(post));
   }
 
   function getPendingPosts() {
-    return getOrderedPosts(state)
-      .filter(({ item }) => item.pendingUrl)
-      .map(({ item }) => ({
-        url: item.pendingUrl,
-        includeReplyParents: item.includeReplyParents,
+    return state.posts
+      .filter((post) => post.pendingUrl)
+      .map((post) => ({
+        url: post.pendingUrl,
+        includeReplyParents: post.includeReplyParents,
       }));
   }
 
@@ -400,60 +356,34 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   function applyLoadedPosts(results) {
-    const workingPost = hasWorkingPost();
-    const previousPosts = getOrderedPosts(state);
-    const byUrl = new Map(results.map((result) => [result.url, result]));
-    const mainResult = workingPost
-      ? null
-      : results.findLast((result) => result.patch);
-    const buildEntries = (result) => {
-      if (result !== mainResult) {
-        return [{ item: toLinkedPost(result.patch, result.url) }];
+    const loaded = results.filter((result) => result.patch);
+    if (!loaded.length) {
+      return;
+    }
+    const byUrl = new Map(loaded.map((result) => [result.url, result]));
+    const keepBlank = hasWorkingPost();
+    const previousCount = state.posts.filter((post) => !post.pendingUrl).length;
+    state.posts = state.posts.flatMap((post) => {
+      if (!post.pendingUrl) {
+        return keepBlank ? [post] : [];
       }
-      const { replyParents, ...patch } = result.patch;
-      Object.assign(state, patch, {
-        inputUrl: result.url,
-        mediaLayout: DEFAULT_MEDIA_LAYOUT,
-        quoteMediaLayout: DEFAULT_MEDIA_LAYOUT,
-      });
+      const result = byUrl.get(post.pendingUrl);
+      if (!result) {
+        return [post];
+      }
+      const { replyParents, ...values } = result.patch;
       return [
-        ...replyParents
-          .slice()
-          .reverse()
-          .map((item) => ({ item })),
-        { item: state, target: "main" },
+        ...replyParents.slice().reverse(),
+        createPost({ ...values, inputUrl: result.url }),
       ];
-    };
-
-    const posts = previousPosts.flatMap((entry) => {
-      if (entry.target === "main" && mainResult) {
-        return [];
-      }
-      const result = byUrl.get(entry.item.pendingUrl);
-      return result?.patch ? buildEntries(result) : [entry];
     });
-
-    const hasLinkedPosts = posts.some(({ item }) => item.linkedPost);
     if (
-      !state.multiPost &&
-      (hasLinkedPosts || (mainResult && !mainResult.includeReplyParents))
+      previousCount === 1 &&
+      state.posts.length > 1 &&
+      loaded.some((result) => !result.includeReplyParents)
     ) {
       state.threadLayout = "merged";
-      state.multiPost = true;
     }
-    if (
-      hasLinkedPosts &&
-      !state.showReply &&
-      results.some(({ patch }) => patch)
-    ) {
-      previousPosts.forEach(({ item, target }) => {
-        if (target !== "main" && !item.pendingUrl) {
-          item.visible = false;
-        }
-      });
-      state.showReply = true;
-    }
-    setPostOrder(state, posts);
   }
 
   async function fetchPostLinks(retrying = false) {
@@ -469,8 +399,8 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
         return;
       }
       const existing = new Set(
-        getOrderedPosts(state).flatMap(({ item }) =>
-          [item.inputUrl, item.sourceUrl, item.pendingUrl].map(getPostId),
+        state.posts.flatMap((post) =>
+          [post.inputUrl, post.sourceUrl, post.pendingUrl].map(getPostId),
         ),
       );
       const includeReplyParents =
@@ -494,15 +424,14 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     if (!retrying) {
       elements.tweetUrl.value = "";
       elements.tweetUrl.blur();
-      setPostOrder(
-        state,
-        getOrderedPosts(state).concat(
-          requests.map(({ url, includeReplyParents }) => ({
-            item: { pendingUrl: url, includeReplyParents },
-          })),
-        ),
+      state.posts.push(
+        ...requests.map(({ url, includeReplyParents }) => ({
+          pendingUrl: url,
+          includeReplyParents,
+        })),
       );
-      applyStateToInputs();
+      renderer.updatePostNavigation();
+      refreshThreadControls();
       scheduleDraftSave();
     }
     const autoCapture = elements.autoCaptureToggle.checked;
@@ -515,17 +444,13 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
           setStatus(`X 링크 ${position}/${total} 불러오는 중…`, "progress"),
       });
       const selected = renderer.getEditingTarget();
-      const editedPost = state.replyParents[selected];
       applyLoadedPosts(results);
-      const selectedIndex = state.replyParents.indexOf(editedPost);
-      renderer.setEditingTarget(
-        selected === "main"
-          ? "main"
-          : selectedIndex >= 0
-            ? selectedIndex
-            : null,
-      );
-      applyStateToInputs();
+      if (selected === renderer.getEditingTarget()) {
+        renderer.updatePostNavigation();
+        refreshThreadControls();
+      } else {
+        applyStateToInputs();
+      }
       setEditorTab(activeEditorTab);
       renderPreview();
       scheduleDraftSave();
@@ -574,25 +499,31 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   async function addImagesFromInput(event, target) {
+    const post = renderer.getEditingTarget();
     const input = event.target;
     const files = Array.from(input.files || []).slice(0, MAX_MEDIA_ITEMS);
     if (!files.length) {
       return;
     }
 
+    input.value = "";
     try {
       const loaded = await Promise.all(files.map(readFileAsDataUrl));
-      const previousCount = normalizeMediaItems(state[target.stateKey]).length;
+      if (!state.posts.includes(post)) {
+        return;
+      }
+      const previousCount = normalizeMediaItems(post[target.stateKey]).length;
       const nextImages = normalizeMediaItems([
-        ...normalizeMediaItems(state[target.stateKey]),
+        ...normalizeMediaItems(post[target.stateKey]),
         ...loaded.filter(Boolean),
       ]);
-      state[target.stateKey] = nextImages;
+      post[target.stateKey] = nextImages;
       if (target.section && target.section.tagName === "DETAILS") {
         target.section.open = true;
       }
-      input.value = "";
-      applyStateToInputs();
+      if (renderer.getEditingTarget() === post) {
+        applyStateToInputs();
+      }
       renderPreview();
       scheduleDraftSave();
       const addedCount = Math.max(nextImages.length - previousCount, 0);
@@ -608,7 +539,8 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   function removeAllImages(target) {
-    state[target.stateKey] = [];
+    const post = renderer.getEditingTarget();
+    post[target.stateKey] = [];
     if (target.input) {
       target.input.value = "";
     }
@@ -618,7 +550,13 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     setStatus(`${target.label}를 모두 제거했습니다.`);
   }
 
-  async function runCapture(targets, delivery = "zip") {
+  async function runCapture(
+    targets,
+    delivery = "zip",
+    post = state.posts.find(
+      (item) => !item.pendingUrl && item.visible !== false,
+    ),
+  ) {
     if (isCapturing) {
       return;
     }
@@ -634,10 +572,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
         exportFormat: state.exportFormat,
         exportScale: state.exportScale,
         filenameOptions: {
-          authorHandle: state.authorHandle,
-          authorName: state.authorName,
-          tweetDate: state.tweetDate,
-          sourceUrl: state.sourceUrl,
+          authorHandle: post?.authorHandle,
+          authorName: post?.authorName,
+          tweetDate: post?.tweetDate,
+          sourceUrl: post?.sourceUrl,
         },
         setStatus,
         html2canvasImpl: window.html2canvas,
@@ -689,6 +627,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   async function copyThreadHtml(target) {
+    if (!target && !renderer.getCaptureCards().length) {
+      setStatus("복사할 글이 표시되어 있지 않습니다.", "error");
+      return;
+    }
     await copyHtmlResult(buildTweetHtmlExport(state, target));
   }
 
@@ -724,6 +666,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   function openHtmlPreview(target) {
+    if (!target && !renderer.getCaptureCards().length) {
+      setStatus("미리 볼 글이 표시되어 있지 않습니다.", "error");
+      return;
+    }
     htmlPreviewResult = buildTweetHtmlExport(state, target);
     const { html, omittedLocalImages } = htmlPreviewResult;
     elements.htmlPreviewNote.textContent = `직접 올린 이미지 ${omittedLocalImages}장은 루리웹 글쓰기에서 따로 첨부하세요.`;
@@ -739,23 +685,18 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     elements.htmlPreview.showModal();
   }
 
-  function moveOrderedPost(target, direction) {
-    const selected = renderer.getEditingTarget();
-    const editedPost = state.replyParents[selected];
-    const nextTarget = movePost(state, target, direction);
-    if (nextTarget === null) {
+  function moveOrderedPost(post, direction) {
+    const from = state.posts.indexOf(post);
+    const next = from + direction;
+    if (from < 0 || next < 0 || next >= state.posts.length) {
       return;
     }
-    const nextIndex = state.replyParents.indexOf(editedPost);
-    renderer.setEditingTarget(
-      selected === "main" ? "main" : nextIndex >= 0 ? nextIndex : null,
-    );
-    applyStateToInputs();
+    state.posts.splice(from, 1);
+    state.posts.splice(next, 0, post);
+    renderer.updatePostNavigation();
     renderPreview();
     scheduleDraftSave();
-    const row = elements.replyEditorList.querySelector(
-      `[data-reply-index="${nextTarget}"]`,
-    );
+    const row = elements.postList.querySelector(`[data-post-index="${next}"]`);
     const button =
       row?.querySelector(`[data-move-post="${direction}"]:enabled`) ||
       row?.querySelector("[data-move-post]:enabled");
@@ -766,7 +707,7 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
   }
 
   function getVideoDownloads() {
-    return getOrderedPosts(state).flatMap(({ item: post }) =>
+    return state.posts.flatMap((post) =>
       (post.videoUrls || []).filter(Boolean).map((url) => ({ post, url })),
     );
   }
@@ -869,6 +810,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     }
 
     const cards = renderer.getCaptureCards();
+    if (!cards.length) {
+      setStatus("저장할 글이 표시되어 있지 않습니다.", "error");
+      return;
+    }
     const canSaveEach = state.threadLayout !== "merged" && cards.length > 1;
     const splitPages = getSplitPages();
     const canSplit = splitPages.length > 1;
@@ -886,19 +831,16 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     elements.saveOneBtn.focus();
   }
 
-  function saveSingleCard(target) {
-    const card =
-      target === "main"
-        ? renderer.getMainCard()
-        : elements.captureArea.querySelector(
-            `.tweet-card[data-reply-index="${target}"]`,
-          );
+  function saveSingleCard(post) {
+    const index = state.posts.indexOf(post);
+    const card = elements.previewPostList.querySelector(
+      `[data-post-index="${index}"]`,
+    );
     if (!card) {
       setStatus("미리보기에 표시된 글만 저장할 수 있습니다.", "error");
-      return Promise.resolve();
+      return;
     }
-
-    return runCapture([card]);
+    return runCapture([card], "zip", post);
   }
 
   function resetEditors() {
@@ -907,9 +849,11 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     const snapshot = JSON.stringify({
       ...state,
       sourceUrlInput: elements.tweetUrl.value,
+      selectedPostIndex: state.posts.indexOf(renderer.getEditingTarget()),
     });
 
     Object.assign(state, createInitialState());
+    renderer.setEditingTarget(null);
     elements.tweetUrl.value = "";
     elements.imageInput.value = "";
     clearDraft();
@@ -920,8 +864,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     setStatus("입력값을 초기화했습니다.", undefined, {
       label: "되돌리기",
       onAction: () => {
-        const { sourceUrlInput, ...previous } = JSON.parse(snapshot);
+        const { sourceUrlInput, selectedPostIndex, ...previous } =
+          JSON.parse(snapshot);
         Object.assign(state, createInitialState(), previous);
+        renderer.setEditingTarget(state.posts[selectedPostIndex]);
         elements.tweetUrl.value = sourceUrlInput || "";
         applyStateToInputs();
         renderPreview();
@@ -993,8 +939,8 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     elements.bookmarkCount.addEventListener("input", syncFromEditors);
     elements.mediaLayout.addEventListener("change", syncFromEditors);
     elements.threadLayout.addEventListener("change", syncFromEditors);
-    elements.showReplyToggle.addEventListener("change", syncFromEditors);
-    elements.showReplyMediaToggle.addEventListener("change", syncFromEditors);
+    elements.showImagesToggle.addEventListener("change", syncFromEditors);
+    elements.showAllQuotesToggle.addEventListener("change", syncFromEditors);
     elements.showQuoteToggle.addEventListener("change", syncFromEditors);
     elements.showQuoteMediaToggle.addEventListener("change", syncFromEditors);
     elements.quoteTextMode.addEventListener("change", syncFromEditors);
@@ -1011,15 +957,7 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     elements.captureTextShadow.addEventListener("change", syncFromEditors);
     elements.exportFormat.addEventListener("change", syncFromEditors);
     elements.exportScale.addEventListener("change", syncFromEditors);
-    elements.previewAvatarImage.addEventListener("error", () => {
-      state.profileImageSrc = "";
-      renderPreview();
-    });
-    elements.previewQuoteAvatar.addEventListener("error", () => {
-      state.quoteAuthorProfileImageSrc = "";
-      renderPreview();
-    });
-    const mainImageTarget = {
+    const postImageTarget = {
       stateKey: "imageDataUrls",
       label: "첨부 이미지",
       input: elements.imageInput,
@@ -1033,10 +971,10 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
     };
 
     elements.imageInput.addEventListener("change", (event) => {
-      addImagesFromInput(event, mainImageTarget);
+      addImagesFromInput(event, postImageTarget);
     });
     elements.removeImageBtn.addEventListener("click", () => {
-      removeAllImages(mainImageTarget);
+      removeAllImages(postImageTarget);
     });
     elements.quoteImageInput.addEventListener("change", (event) => {
       addImagesFromInput(event, quoteImageTarget);
@@ -1063,9 +1001,9 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
         closeSaveChoice();
       }
     });
-    elements.saveMainOnlyBtn.addEventListener("click", () => {
-      saveSingleCard("main");
-    });
+    elements.savePostOnlyBtn.addEventListener("click", () =>
+      saveSingleCard(renderer.getEditingTarget()),
+    );
     elements.toastActionBtn.addEventListener("click", () => {
       if (toastAction) {
         toastAction();
@@ -1082,8 +1020,7 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
       if (!card || !elements.captureArea.contains(card)) {
         return;
       }
-      const replyIndex = card.dataset.replyIndex;
-      editCard(replyIndex === undefined ? "main" : Number(replyIndex));
+      editCard(state.posts[Number(card.dataset.postIndex)]);
     });
     elements.copyTextBtn.addEventListener("click", copyThreadText);
     elements.copyHtmlBtn.addEventListener("click", () => copyThreadHtml());
@@ -1107,13 +1044,12 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
       elements.downloadVideoBtn.addEventListener("click", downloadTweetVideos);
     }
     elements.openThreadBtn.addEventListener("click", () => {
-      setEditorTab("reply");
-      renderer.setEditingTarget(null);
+      renderer.renderPostList();
+      setEditorTab("list");
       openSheet("editor");
       elements.editorPanel.scrollTop = 0;
     });
     elements.openStyleBtn.addEventListener("click", () => {
-      renderer.setEditingTarget(null);
       openSheet("settings");
     });
     elements.closeEditorSheetBtn.addEventListener("click", closeSheet);
@@ -1122,17 +1058,15 @@ import { createRenderer } from "./src/render.js?v=post-editor-20261210";
       delete document.body.dataset.sheet;
     });
 
-    elements.editorPostTab.addEventListener("click", () => {
-      setEditorTab("post");
-      renderer.setEditingTarget("main");
-    });
-    elements.editorMediaTab.addEventListener("click", () => {
-      setEditorTab("media");
-      renderer.setEditingTarget("main");
-    });
-    elements.editorReplyTab.addEventListener("click", () => {
-      setEditorTab("reply");
-      renderer.setEditingTarget(null);
+    elements.editorPostTab.addEventListener("click", () =>
+      setEditorTab("post"),
+    );
+    elements.editorMediaTab.addEventListener("click", () =>
+      setEditorTab("media"),
+    );
+    elements.editorListTab.addEventListener("click", () => {
+      renderer.renderPostList();
+      setEditorTab("list");
     });
     elements.previewFocusBtn.addEventListener("click", () => {
       setPreviewExpanded(!previewExpanded);

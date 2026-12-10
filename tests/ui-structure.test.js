@@ -28,7 +28,7 @@ test("responsive UX controls and editor sections are present", () => {
     "toast",
     "editorPostTab",
     "editorMediaTab",
-    "editorReplyTab",
+    "editorListTab",
     "captureSettingsSection",
     "captureFontSize",
     "captureFontFamily",
@@ -36,10 +36,10 @@ test("responsive UX controls and editor sections are present", () => {
     "captureOutlineWidth",
     "captureOutlineColor",
     "captureTextShadow",
-    "mainEditorSection",
-    "mainMetaSection",
+    "postEditorSection",
+    "postMetaSection",
     "mediaEditorSection",
-    "replyEditorSection",
+    "postListSection",
     "quoteEditorSection",
   ].forEach((id) => {
     assert.match(html, new RegExp(`id="${id}"`));
@@ -72,23 +72,17 @@ test("mobile layout keeps the preview on screen and edits in a sheet", () => {
   assert.match(css, /@media \(max-width: 979px\)/);
   assert.match(css, /body\[data-sheet="editor"\] \.editor-panel/);
   assert.match(css, /data-thread-layout="merged"/);
-  assert.match(app, /function editCard\(target\)/);
+  assert.match(app, /function editCard\(post\)/);
   assert.match(app, /captureArea\.addEventListener\("click"/);
   assert.match(renderer, /is-merge-continuation/);
 });
 
-test("reply editors always expose image add and remove controls", () => {
-  assert.match(renderer, /이미지 수정 · 추가/);
-  assert.match(renderer, /reply-image-input-/);
-  assert.match(renderer, /전체 삭제/);
-});
-
-test("retweet source editor is embedded in the main content editor", () => {
-  const mainStart = html.indexOf('id="mainEditorSection"');
+test("the shared content editor includes the quote controls", () => {
+  const postStart = html.indexOf('id="postEditorSection"');
   const mediaStart = html.indexOf('id="mediaEditorSection"');
-  const mainEditor = html.slice(mainStart, mediaStart);
-  assert.ok(mainStart > -1 && mediaStart > mainStart);
-  assert.match(mainEditor, /id="quoteEditorSection"/);
+  const postEditor = html.slice(postStart, mediaStart);
+  assert.ok(postStart > -1 && mediaStart > postStart);
+  assert.match(postEditor, /id="quoteEditorSection"/);
   assert.doesNotMatch(html, /<details id="quoteEditorSection"/);
   assert.match(css, /\.inline-quote-editor/);
 });
@@ -96,9 +90,9 @@ test("retweet source editor is embedded in the main content editor", () => {
 test("content editing uses one flat tabbed pane at a time", () => {
   assert.match(html, /role="tablist" aria-label="편집 항목"/);
   assert.match(html, /id="postBodyHeading" class="sr-only">현재 글/);
-  assert.match(html, /id="mainMetaSection" class="editor-subsection"/);
+  assert.match(html, /id="postMetaSection" class="editor-subsection"/);
   assert.match(html, /작성자 · 날짜 · 반응 수/);
-  assert.match(html, /대화의 이전 글/);
+  assert.match(html, /글 목록과 순서/);
   assert.match(css, /\.editor-tabs/);
   assert.match(css, /\.editor-pane\.hidden/);
   assert.match(css, /\.editor-subsection > summary/);
@@ -132,8 +126,6 @@ test("the full source URL can wrap inside a narrow card", () => {
 });
 
 test("every media area can add, replace and clear its own images", () => {
-  // 본문 · 리트윗 원문은 마크업의 파일 입력을, 이전 글은 렌더러가 만든
-  // 입력을 쓴다. 세 곳 모두 추가/전체 삭제 경로가 있어야 한다.
   [
     "imageInput",
     "removeImageBtn",
@@ -142,7 +134,7 @@ test("every media area can add, replace and clear its own images", () => {
   ].forEach((id) => {
     assert.ok(html.includes(`id="${id}"`), `${id} is missing from index.html`);
   });
-  assert.match(renderer, /reply-image-input-\$\{stateIndex\}/);
+  assert.match(renderer, /applyMediaSelector\(\s*post,\s*"imageDataUrls"/);
 
   const elementsSource = readFileSync(
     new URL("../src/app/elements.js", import.meta.url),
@@ -163,11 +155,10 @@ test("media selectors expose per-image remove and reorder actions", () => {
   assert.match(selector, /actions\.onMove/);
   assert.match(selector, /actions\.onRemove/);
 
-  // 본문 · 리트윗 원문 · 이전 글 세 호출부 모두 액션을 넘겨야 한다.
-  assert.equal((renderer.match(/onRemove: \(index\) =>/g) || []).length, 3);
+  assert.equal((renderer.match(/onRemove: \(index\) =>/g) || []).length, 1);
   assert.equal(
     (renderer.match(/onMove: \(fromIndex, toIndex\) =>/g) || []).length,
-    3,
+    1,
   );
 });
 

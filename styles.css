@@ -341,6 +341,10 @@ textarea:focus-visible {
   min-width: 0;
 }
 
+.quote-visibility-option {
+  margin-bottom: 10px;
+}
+
 .editor-tabs {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

@@ -1,4 +1,4 @@
-import { getVisibleMediaSrcs } from "../media.js?v=post-editor-20261210";
+import { getVisibleMediaSrcs } from "../media.js?v=quote-controls-20261210";
 
 export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.innerHTML = "";

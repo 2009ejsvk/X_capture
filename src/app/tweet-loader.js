@@ -2,26 +2,26 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=post-editor-20261210";
+} from "../domain/tweet-model.js?v=quote-controls-20261210";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=post-editor-20261210";
+} from "../media.js?v=quote-controls-20261210";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=post-editor-20261210";
+} from "../utils.js?v=quote-controls-20261210";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=post-editor-20261210";
+} from "../twitter-api.js?v=quote-controls-20261210";
 
 async function normalizeReplyParents(replyParentMetas, options = {}) {
   return await Promise.all(
@@ -91,30 +91,6 @@ export async function loadTweetBatch(requests, options = {}) {
   }
   options.signal?.throwIfAborted();
   return results;
-}
-
-export function toLinkedPost(post, inputUrl) {
-  return {
-    ...createReplyParentState({
-      ...post,
-      linkedPost: true,
-      text: post.tweetText,
-      authorProfileImageSrc: post.profileImageSrc,
-      authorProfileImageRemoteUrl: post.profileImageRemoteUrl,
-      dataUrls: post.imageDataUrls,
-    }),
-    inputUrl,
-    linkedPost: true,
-    videoUrls: post.videoUrls,
-    quote: {
-      quoteAuthorName: post.quoteAuthorName,
-      quoteAuthorHandle: post.quoteAuthorHandle,
-      quoteAuthorProfileImageSrc: post.quoteAuthorProfileImageSrc,
-      quoteAuthorProfileImageRemoteUrl: post.quoteAuthorProfileImageRemoteUrl,
-      quoteText: post.quoteText,
-      quoteDataUrls: post.quoteDataUrls,
-    },
-  };
 }
 
 export async function loadTweetFromUrl(tweetUrl, options = {}) {

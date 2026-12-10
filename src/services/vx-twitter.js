@@ -7,13 +7,13 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=post-editor-20261210";
-import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=post-editor-20261210";
+} from "../utils.js?v=quote-controls-20261210";
+import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=quote-controls-20261210";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=post-editor-20261210";
-import { fetchWithTimeout } from "./http.js?v=post-editor-20261210";
+} from "../media.js?v=quote-controls-20261210";
+import { fetchWithTimeout } from "./http.js?v=quote-controls-20261210";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {

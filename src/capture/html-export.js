@@ -1,22 +1,20 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=post-editor-20261210";
-import { getOrderedPosts } from "../domain/post-order.js?v=post-editor-20261210";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=quote-controls-20261210";
 import {
   formatQuoteText,
-  hasRenderableReply,
-} from "../domain/tweet-model.js?v=post-editor-20261210";
+  getVisiblePostQuote,
+} from "../domain/tweet-model.js?v=quote-controls-20261210";
 import {
   getVisibleMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=post-editor-20261210";
-import { resolveSourceMeta } from "../render/source-meta.js?v=post-editor-20261210";
-import { tokenizeTextLinks } from "../render/text.js?v=post-editor-20261210";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=post-editor-20261210";
+} from "../media.js?v=quote-controls-20261210";
+import { resolveSourceMeta } from "../render/source-meta.js?v=quote-controls-20261210";
+import { tokenizeTextLinks } from "../render/text.js?v=quote-controls-20261210";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=quote-controls-20261210";
 import {
   normalizeHandle,
-  stripLeadingReplyMentions,
   toDisplayText,
-} from "../utils.js?v=post-editor-20261210";
+} from "../utils.js?v=quote-controls-20261210";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
@@ -229,10 +227,6 @@ function renderSourceUrlHtml(sourceUrl) {
 }
 
 function renderQuoteHtml(state, tracker) {
-  if (!state.showQuote) {
-    return "";
-  }
-
   const quoteName = String(state.quoteAuthorName || "").trim();
   const quoteHandle = normalizeHandle(state.quoteAuthorHandle, "");
   const quoteText = formatQuoteText(state.quoteText, state.quoteTextMode);
@@ -336,66 +330,22 @@ function handleKey(value) {
 }
 
 function buildOrderedPosts(state, target) {
-  return getOrderedPosts(state)
-    .filter(({ item, target: postTarget }) => {
-      if (!item || item.pendingUrl) {
-        return false;
-      }
-      if (target !== undefined) {
-        return target === postTarget;
-      }
-      return (
-        postTarget === "main" ||
-        (state.showReply && item.visible !== false && hasRenderableReply(item))
-      );
-    })
-    .map(({ item, target: postTarget }) => {
-      const isMain = postTarget === "main";
-      const body = String((isMain ? item.tweetText : item.text) || "").replace(
-        /\r\n/g,
-        "\n",
-      );
-      const mediaItems = isMain ? item.imageDataUrls : item.dataUrls;
-      return {
-        authorName:
-          String(item.authorName || "").trim() || (isMain ? "X User" : "답글"),
-        authorHandle: normalizeHandle(item.authorHandle, isMain ? "@x" : ""),
-        avatarSrc: String(
-          (isMain ? item.profileImageSrc : item.authorProfileImageSrc) || "",
-        ).trim(),
-        avatarRemoteUrl: String(
-          (isMain
-            ? item.profileImageRemoteUrl
-            : item.authorProfileImageRemoteUrl) || "",
-        ).trim(),
-        text: (isMain || item.linkedPost
-          ? body
-          : stripLeadingReplyMentions(body)
-        ).trim(),
-        translationText: String(item.translationText || "")
-          .replace(/\r\n/g, "\n")
-          .trim(),
-        media:
-          isMain || state.showReplyMedia
-            ? getVisibleMediaItems(mediaItems)
-            : [],
-        mediaLayout: normalizeMediaLayout(item.mediaLayout),
-        replyCount: String(item.replyCount || "").trim() || "0",
-        retweetCount: String(item.retweetCount || "").trim() || "0",
-        likeCount: String(item.likeCount || "").trim() || "0",
-        bookmarkCount: String(item.bookmarkCount || "").trim() || "0",
-        tweetDate: String(item.tweetDate || "").trim() || "날짜",
-        sourceUrl: String(item.sourceUrl || "").trim(),
-        communityMediaHtml: item.communityMediaHtml,
-        quoteState: isMain
-          ? state
-          : item.quote && {
-              ...item.quote,
-              showQuote: true,
-              showQuoteMedia: true,
-            },
-      };
-    });
+  return (state.posts || [])
+    .filter(
+      (post) =>
+        !post.pendingUrl && (target ? target === post : post.visible !== false),
+    )
+    .map((post) => ({
+      ...post,
+      avatarSrc: post.profileImageSrc,
+      avatarRemoteUrl: post.profileImageRemoteUrl,
+      text: post.tweetText,
+      media:
+        post.showImages !== false
+          ? getVisibleMediaItems(post.imageDataUrls)
+          : [],
+      quoteState: getVisiblePostQuote(state, post),
+    }));
 }
 
 export function buildTweetHtmlExport(state = {}, target) {

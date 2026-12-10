@@ -5,7 +5,6 @@ import {
   getTweetUrls,
   loadTweetBatch,
   loadTweetFromUrl,
-  toLinkedPost,
 } from "../src/app/tweet-loader.js";
 
 function jsonResponse(body, status = 200) {
@@ -212,9 +211,8 @@ test("batch loading keeps the given order and reports failures without traversin
   );
 
   assert.equal(results[2].patch.tweetText, "@someone body 1111111111");
-  const first = toLinkedPost(results[0].patch, results[0].url);
-  assert.equal(first.text, "@someone body 3333333333");
-  assert.equal(first.quote.quoteText, "quote 3333333333");
+  assert.equal(results[0].patch.tweetText, "@someone body 3333333333");
+  assert.equal(results[0].patch.quoteText, "quote 3333333333");
   assert.deepEqual(
     results.map(({ url }) => url),
     urls,
