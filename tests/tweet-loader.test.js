@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { loadTweetFromUrl } from "../src/app/tweet-loader.js";
+import {
+  getTweetUrls,
+  loadTweetBatch,
+  loadTweetFromUrl,
+  toLinkedPost,
+} from "../src/app/tweet-loader.js";
 
 function jsonResponse(body, status = 200) {
   return {
@@ -151,4 +156,75 @@ test("loadTweetFromUrl rejects unsupported URLs before any fetch", async (t) => 
     /x\.com 또는 twitter\.com/,
   );
   assert.equal(fetchCalls, 0);
+});
+
+test("batch input extracts unique X posts in the pasted order", () => {
+  assert.deepEqual(
+    getTweetUrls(`
+      제목 https://twitter.com/first/status/321?ref=share
+      https://example.com/status/222
+      https://x.com/i/web/status/321
+      (https://x.com/later/status/123/photo/1)
+    `),
+    ["https://x.com/first/status/321", "https://x.com/later/status/123"],
+  );
+});
+
+test("batch loading keeps the given order and reports failures without traversing parents", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const requests = [];
+  const progress = [];
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    const url = String(resource);
+    const id = url.match(/\/status\/(\d+)/)?.[1];
+    if (!id || !url.includes("api.fxtwitter.com")) {
+      return jsonResponse({}, 404);
+    }
+    requests.push(id);
+    if (id === "2222222222" || id === "9999999999") {
+      return jsonResponse({}, 404);
+    }
+    return jsonResponse({
+      tweet: {
+        tweetID: id,
+        user_screen_name: "author",
+        text: `@someone body ${id}`,
+        replyingTo: "parent",
+        replyingToID: "9999999999",
+        quote: { user_screen_name: "quote", text: `quote ${id}` },
+      },
+    });
+  };
+
+  const urls = getTweetUrls(
+    "https://x.com/a/status/3333333333\nhttps://x.com/b/status/2222222222\nhttps://x.com/c/status/1111111111",
+  );
+  const results = await loadTweetBatch(
+    urls.map((url) => ({ url, includeReplyParents: false })),
+    {
+      timeoutMs: 0,
+      onBatchProgress: (position, total) => progress.push([position, total]),
+    },
+  );
+
+  assert.equal(results[2].patch.tweetText, "@someone body 1111111111");
+  const first = toLinkedPost(results[0].patch, results[0].url);
+  assert.equal(first.text, "@someone body 3333333333");
+  assert.equal(first.quote.quoteText, "quote 3333333333");
+  assert.deepEqual(
+    results.map(({ url }) => url),
+    urls,
+  );
+  assert.ok(results[1].error);
+  assert.equal(results[1].patch, undefined);
+  assert.deepEqual(requests, ["3333333333", "2222222222", "1111111111"]);
+  assert.deepEqual(progress, [
+    [1, 3],
+    [2, 3],
+    [3, 3],
+  ]);
 });

@@ -1,28 +1,37 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=html-export-20261209";
-import { createCaptureFilename } from "./src/capture/filename.js?v=html-export-20261209";
-import {
-  buildTweetHtmlExport,
-  parseCommunityMediaTags,
-} from "./src/capture/html-export.js?v=html-export-20261209";
-import { planTargetPages } from "./src/capture/pages.js?v=html-export-20261209";
+} from "./src/capture.js?v=post-editor-20261210";
+import { createCaptureFilename } from "./src/capture/filename.js?v=post-editor-20261210";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=post-editor-20261210";
+import { planTargetPages } from "./src/capture/pages.js?v=post-editor-20261210";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=html-export-20261209";
-import { getElements } from "./src/app/elements.js?v=html-export-20261209";
-import { loadTweetFromUrl } from "./src/app/tweet-loader.js?v=html-export-20261209";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=html-export-20261209";
-import { createInitialState } from "./src/domain/tweet-model.js?v=html-export-20261209";
+} from "./src/app/chips.js?v=post-editor-20261210";
+import { getElements } from "./src/app/elements.js?v=post-editor-20261210";
+import {
+  getTweetUrls,
+  loadTweetBatch,
+  toLinkedPost,
+} from "./src/app/tweet-loader.js?v=post-editor-20261210";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=post-editor-20261210";
+import {
+  createInitialState,
+  EMPTY_POST_TEXT,
+} from "./src/domain/tweet-model.js?v=post-editor-20261210";
+import {
+  getOrderedPosts,
+  movePost,
+  setPostOrder,
+} from "./src/domain/post-order.js?v=post-editor-20261210";
 import {
   DEFAULT_MEDIA_LAYOUT,
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=html-export-20261209";
-import { createRenderer } from "./src/render.js?v=html-export-20261209";
+} from "./src/media.js?v=post-editor-20261210";
+import { createRenderer } from "./src/render.js?v=post-editor-20261210";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -34,6 +43,10 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   const renderer = createRenderer(elements, state, {
     onStateChange: scheduleDraftSave,
     onSaveCard: (stateIndex) => saveSingleCard(stateIndex),
+    onCopyPostHtml: copyThreadHtml,
+    onPreviewPostHtml: openHtmlPreview,
+    onMovePost: moveOrderedPost,
+    onEditMainPost: () => editCard("main"),
     onEditTargetChange: scrollEditedCardIntoView,
   });
   const desktopQuery = window.matchMedia("(min-width: 980px)");
@@ -52,20 +65,30 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   }
 
   function refreshThreadControls() {
-    const replyCount = Array.isArray(state.replyParents)
-      ? state.replyParents.length
-      : 0;
-    elements.openThreadBtn.classList.toggle("hidden", !replyCount);
+    const retryCount = getPendingPosts().length;
+    const replyCount = state.replyParents.length - retryCount;
+    elements.openThreadBtn.classList.toggle(
+      "hidden",
+      !state.replyParents.length,
+    );
     elements.openThreadBtn.textContent = `글 목록 ${replyCount + 1}`;
     elements.saveMainOnlyBtn.classList.toggle("hidden", !replyCount);
+    elements.fetchBtn.textContent = hasWorkingPost() ? "링크 추가" : "불러오기";
+    elements.retryPostsBtn.classList.toggle("hidden", !retryCount);
+    elements.retryPostsBtn.textContent = `실패한 링크 다시 시도 (${retryCount})`;
+    const videoCount = getVideoDownloads().length;
+    elements.downloadVideoBtn.classList.toggle("hidden", videoCount === 0);
+    elements.downloadVideoBtn.textContent =
+      videoCount > 1 ? `영상 저장 (${videoCount})` : "영상 저장";
   }
   let activeFetchController = null;
-  let fetchRequestId = 0;
+  let queuedPaste = false;
   let previewExpanded = false;
   let activeEditorTab = "post";
   let isCapturing = false;
   let draftSaveTimer = 0;
   let draftRestored = false;
+  let htmlPreviewResult = null;
 
   function setEditorTab(nextTab) {
     const tabs = {
@@ -115,14 +138,20 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   }
 
   function openSheet(name) {
+    if (previewExpanded) {
+      setPreviewExpanded(false);
+    }
     if (name === "settings") {
       elements.captureSettingsSection.open = true;
     }
 
     if (desktopQuery.matches) {
-      scrollToElement(
-        name === "settings" ? elements.settingsPanel : elements.editorPanel,
-      );
+      const panel =
+        name === "settings" ? elements.settingsPanel : elements.editorPanel;
+      const { top } = panel.getBoundingClientRect();
+      if (top < 0 || top > window.innerHeight - 120) {
+        panel.scrollIntoView({ block: "start" });
+      }
       return;
     }
 
@@ -138,9 +167,30 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     window.requestAnimationFrame(() => {
       const card = elements.captureArea.querySelector(".tweet-card.is-editing");
       if (card) {
-        card.scrollIntoView({ block: "start", behavior: "smooth" });
+        scrollWithin(
+          elements.previewPanel,
+          card,
+          document.body.dataset.sheet ? elements.editorPanel.clientHeight : 0,
+        );
       }
     });
+  }
+
+  function scrollWithin(panel, element, bottomInset = 0) {
+    const { top, bottom } = element.getBoundingClientRect();
+    const panelTop = panel.getBoundingClientRect().top;
+    const heading = panel.querySelector(".panel-heading, .sheet-header");
+    const topInset =
+      heading && getComputedStyle(heading).position === "sticky"
+        ? heading.getBoundingClientRect().height
+        : 0;
+    const visibleTop = panelTop + topInset;
+    const visibleBottom = panelTop + panel.clientHeight - bottomInset;
+    if (top < visibleTop) {
+      panel.scrollTop += top - visibleTop;
+    } else if (bottom > visibleBottom) {
+      panel.scrollTop += Math.min(top - visibleTop, bottom - visibleBottom);
+    }
   }
 
   // target: "main" 또는 이전 글의 stateIndex.
@@ -148,52 +198,24 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     setEditorTab(target === "main" ? "post" : "reply");
     renderer.setEditingTarget(target);
     openSheet("editor");
-    scrollEditedCardIntoView();
-
-    if (desktopQuery.matches) {
-      return;
+    if (!desktopQuery.matches) {
+      scrollEditedCardIntoView();
     }
     window.requestAnimationFrame(() => {
       const openEditor =
         target === "main" ? null : renderer.getOpenReplyEditor();
       if (openEditor) {
-        openEditor.scrollIntoView({ block: "start" });
+        scrollWithin(elements.editorPanel, openEditor.firstElementChild);
       } else {
         elements.editorPanel.scrollTop = 0;
       }
     });
   }
 
-  function updateCommunityMediaFeedback() {
-    const items = parseCommunityMediaTags(state.communityMediaHtml);
-    const videoCount = items.filter((item) => item.type === "video").length;
-    const imageCount = items.filter((item) => item.type === "image").length;
-    const parts = [];
-    if (videoCount) {
-      parts.push(`영상 ${videoCount}개`);
+  function syncFromEditors(event) {
+    if (event?.currentTarget === elements.tweetDate) {
+      state.hasManualPost = true;
     }
-    if (imageCount) {
-      parts.push(`이미지 ${imageCount}장`);
-    }
-
-    if (elements.communityMediaBadge) {
-      elements.communityMediaBadge.textContent = parts.length
-        ? `${parts.join(" · ")} 인식됨`
-        : "HTML 복사 시 카드 안에 삽입";
-    }
-    if (elements.communityMediaStatus) {
-      if (parts.length) {
-        elements.communityMediaStatus.textContent = `인식 완료: ${parts.join(", ")} — 아래 [합쳐서 HTML 복사]를 누르면 카드 안에 바로 들어갑니다.`;
-      } else if (String(state.communityMediaHtml || "").trim()) {
-        elements.communityMediaStatus.textContent =
-          "인식된 http(s) 영상·이미지 주소가 없습니다. 루리웹 HTML 모드의 <video> 또는 <img> 태그를 그대로 붙여넣어 주세요.";
-      } else {
-        elements.communityMediaStatus.textContent = "";
-      }
-    }
-  }
-
-  function syncFromEditors() {
     const captureSettings = normalizeCaptureSettings({
       stylePreset: elements.stylePreset.value,
       captureFontSize: elements.captureFontSize.value,
@@ -216,10 +238,6 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     state.likeCount = elements.likeCount.value;
     state.bookmarkCount = elements.bookmarkCount.value;
     state.mediaLayout = normalizeMediaLayout(elements.mediaLayout.value);
-    if (elements.communityMediaHtml) {
-      state.communityMediaHtml = elements.communityMediaHtml.value;
-      updateCommunityMediaFeedback();
-    }
     state.threadLayout =
       elements.threadLayout.value === "merged" ? "merged" : "separate";
     state.showReply = Boolean(elements.showReplyToggle.checked);
@@ -236,6 +254,7 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     state.quoteText = elements.quoteText.value;
     Object.assign(state, captureSettings);
     renderPreview();
+    refreshThreadControls();
     scheduleDraftSave();
   }
 
@@ -280,6 +299,13 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
             ...item,
             dataUrls: [],
             authorProfileImageSrc: "",
+            ...(item.quote && {
+              quote: {
+                ...item.quote,
+                quoteDataUrls: [],
+                quoteAuthorProfileImageSrc: "",
+              },
+            }),
           })),
           imagesOmitted: true,
         }),
@@ -335,83 +361,204 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     );
   }
 
-  async function onFetchClick() {
-    if (activeFetchController) {
-      activeFetchController.abort();
-    }
+  function hasWorkingPost() {
+    return Boolean(
+      state.sourceUrl ||
+      state.inputUrl ||
+      state.hasManualPost ||
+      state.tweetText !== EMPTY_POST_TEXT ||
+      state.translationText ||
+      state.authorName !== "X User" ||
+      state.authorHandle !== "@x" ||
+      state.profileImageSrc ||
+      state.communityMediaHtml ||
+      state.imageDataUrls.length ||
+      state.quoteText ||
+      state.quoteAuthorName ||
+      state.quoteAuthorHandle ||
+      state.quoteDataUrls.length ||
+      [
+        state.replyCount,
+        state.retweetCount,
+        state.likeCount,
+        state.bookmarkCount,
+      ].some((count) => count !== "0"),
+    );
+  }
 
-    const requestId = fetchRequestId + 1;
-    const fetchController = new AbortController();
-    fetchRequestId = requestId;
-    activeFetchController = fetchController;
+  function getPendingPosts() {
+    return getOrderedPosts(state)
+      .filter(({ item }) => item.pendingUrl)
+      .map(({ item }) => ({
+        url: item.pendingUrl,
+        includeReplyParents: item.includeReplyParents,
+      }));
+  }
 
-    try {
-      elements.fetchBtn.disabled = true;
-      setStatus("트윗 정보를 가져오는 중...", "progress");
-      const shouldAutoCapture = Boolean(
-        elements.autoCaptureToggle && elements.autoCaptureToggle.checked,
-      );
+  function getPostId(url) {
+    return String(url || "").match(/\/status\/(\d+)/i)?.[1];
+  }
 
-      const result = await loadTweetFromUrl(elements.tweetUrl.value, {
-        signal: fetchController.signal,
-        onProgress: (count) => {
-          if (requestId === fetchRequestId) {
-            setStatus(`이전 글 ${count}개째 불러오는 중...`, "progress");
-          }
-        },
+  function applyLoadedPosts(results) {
+    const workingPost = hasWorkingPost();
+    const previousPosts = getOrderedPosts(state);
+    const byUrl = new Map(results.map((result) => [result.url, result]));
+    const mainResult = workingPost
+      ? null
+      : results.findLast((result) => result.patch);
+    const buildEntries = (result) => {
+      if (result !== mainResult) {
+        return [{ item: toLinkedPost(result.patch, result.url) }];
+      }
+      const { replyParents, ...patch } = result.patch;
+      Object.assign(state, patch, {
+        inputUrl: result.url,
+        mediaLayout: DEFAULT_MEDIA_LAYOUT,
+        quoteMediaLayout: DEFAULT_MEDIA_LAYOUT,
       });
+      return [
+        ...replyParents
+          .slice()
+          .reverse()
+          .map((item) => ({ item })),
+        { item: state, target: "main" },
+      ];
+    };
 
-      if (fetchController.signal.aborted || requestId !== fetchRequestId) {
+    const posts = previousPosts.flatMap((entry) => {
+      if (entry.target === "main" && mainResult) {
+        return [];
+      }
+      const result = byUrl.get(entry.item.pendingUrl);
+      return result?.patch ? buildEntries(result) : [entry];
+    });
+
+    const hasLinkedPosts = posts.some(({ item }) => item.linkedPost);
+    if (
+      !state.multiPost &&
+      (hasLinkedPosts || (mainResult && !mainResult.includeReplyParents))
+    ) {
+      state.threadLayout = "merged";
+      state.multiPost = true;
+    }
+    if (
+      hasLinkedPosts &&
+      !state.showReply &&
+      results.some(({ patch }) => patch)
+    ) {
+      previousPosts.forEach(({ item, target }) => {
+        if (target !== "main" && !item.pendingUrl) {
+          item.visible = false;
+        }
+      });
+      state.showReply = true;
+    }
+    setPostOrder(state, posts);
+  }
+
+  async function fetchPostLinks(retrying = false) {
+    if (activeFetchController) {
+      return;
+    }
+    const urls = getTweetUrls(elements.tweetUrl.value);
+    const pending = getPendingPosts();
+    let requests = pending;
+    if (!retrying) {
+      if (!urls.length) {
+        setStatus("X 게시글 링크를 입력해 주세요.", "error");
         return;
       }
-
-      const statusId = /\/status\/(\d+)/i;
-      const previousId = state.sourceUrl?.match(statusId)?.[1];
-      if (
-        !previousId ||
-        previousId !== result.patch.sourceUrl?.match(statusId)?.[1]
-      ) {
-        state.mediaLayout = DEFAULT_MEDIA_LAYOUT;
-        state.quoteMediaLayout = DEFAULT_MEDIA_LAYOUT;
+      const existing = new Set(
+        getOrderedPosts(state).flatMap(({ item }) =>
+          [item.inputUrl, item.sourceUrl, item.pendingUrl].map(getPostId),
+        ),
+      );
+      const includeReplyParents =
+        !hasWorkingPost() && !pending.length && urls.length === 1;
+      requests = urls
+        .filter((url) => !existing.has(getPostId(url)))
+        .map((url) => ({ url, includeReplyParents }));
+      if (!requests.length) {
+        setStatus("이미 불러왔거나 재시도 목록에 있는 링크입니다.");
+        return;
       }
-      Object.assign(state, result.patch);
+    }
+    if (!requests.length) {
+      return;
+    }
+
+    const controller = new AbortController();
+    activeFetchController = controller;
+    elements.fetchBtn.disabled = true;
+    elements.retryPostsBtn.disabled = true;
+    if (!retrying) {
+      elements.tweetUrl.value = "";
       elements.tweetUrl.blur();
-      renderer.setEditingTarget(null);
+      setPostOrder(
+        state,
+        getOrderedPosts(state).concat(
+          requests.map(({ url, includeReplyParents }) => ({
+            item: { pendingUrl: url, includeReplyParents },
+          })),
+        ),
+      );
       applyStateToInputs();
+      scheduleDraftSave();
+    }
+    const autoCapture = elements.autoCaptureToggle.checked;
+    try {
+      const results = await loadTweetBatch(requests, {
+        signal: controller.signal,
+        onProgress: (count) =>
+          setStatus(`이전 글 ${count}개째 불러오는 중…`, "progress"),
+        onBatchProgress: (position, total) =>
+          setStatus(`X 링크 ${position}/${total} 불러오는 중…`, "progress"),
+      });
+      const selected = renderer.getEditingTarget();
+      const editedPost = state.replyParents[selected];
+      applyLoadedPosts(results);
+      const selectedIndex = state.replyParents.indexOf(editedPost);
+      renderer.setEditingTarget(
+        selected === "main"
+          ? "main"
+          : selectedIndex >= 0
+            ? selectedIndex
+            : null,
+      );
+      applyStateToInputs();
+      setEditorTab(activeEditorTab);
       renderPreview();
       scheduleDraftSave();
-      if (result.usedFallback) {
-        setStatus(
-          result.fallbackStatusMessage
-            ? `${result.fallbackStatusMessage} 필요하면 내용을 수정하고 저장하세요.`
-            : "불러오기 완료(보조 경로). 필요하면 내용을 수정하고 저장하세요.",
-          "success",
-        );
-      } else {
-        setStatus(
-          "불러오기 완료. 필요하면 내용을 수정하고 저장하세요.",
-          "success",
-        );
-      }
 
-      if (shouldAutoCapture) {
+      const loadedCount = results.filter(({ patch }) => patch).length;
+      const remaining = getPendingPosts().length;
+      setStatus(
+        remaining
+          ? `${loadedCount}개 불러왔습니다. 실패한 링크 ${remaining}개를 다시 시도할 수 있습니다.`
+          : results[0].fallbackStatusMessage && results.length === 1
+            ? results[0].fallbackStatusMessage
+            : `X 게시글 ${loadedCount}개를 불러왔습니다.`,
+        remaining ? "error" : "success",
+      );
+      if (autoCapture && loadedCount && !remaining) {
         await runCapture([elements.captureArea]);
       }
     } catch (error) {
-      if (fetchController.signal.aborted) {
-        return;
+      if (!controller.signal.aborted) {
+        setStatus(
+          error instanceof Error ? error.message : "불러오지 못했습니다.",
+          "error",
+        );
       }
-
-      setStatus(
-        error instanceof Error
-          ? error.message
-          : "알 수 없는 오류가 발생했습니다.",
-        "error",
-      );
     } finally {
-      if (activeFetchController === fetchController) {
-        activeFetchController = null;
-        elements.fetchBtn.disabled = false;
+      activeFetchController = null;
+      elements.fetchBtn.disabled = false;
+      elements.retryPostsBtn.disabled = false;
+      if (queuedPaste) {
+        queuedPaste = false;
+        if (getTweetUrls(elements.tweetUrl.value).length) {
+          fetchPostLinks();
+        }
       }
     }
   }
@@ -511,7 +658,10 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
       helper.setAttribute("readonly", "");
       helper.style.position = "fixed";
       helper.style.opacity = "0";
-      document.body.appendChild(helper);
+      (elements.htmlPreview.open
+        ? elements.htmlPreview
+        : document.body
+      ).appendChild(helper);
       helper.select();
       const copied = document.execCommand("copy");
       helper.remove();
@@ -538,16 +688,22 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     setStatus(`본문을 복사했습니다. (${Array.from(text).length}자)`, "success");
   }
 
-  async function copyThreadHtml() {
-    const { html, omittedLocalImages, communityMediaCount } =
-      buildTweetHtmlExport(state);
+  async function copyThreadHtml(target) {
+    await copyHtmlResult(buildTweetHtmlExport(state, target));
+  }
+
+  async function copyHtmlResult({
+    html,
+    omittedLocalImages,
+    communityMediaCount,
+  }) {
     const copied = await copyStringToClipboard(html);
     if (!copied) {
       setStatus(
         "HTML을 복사하지 못했습니다. 브라우저의 복사 권한을 확인하세요.",
         "error",
       );
-      return;
+      return false;
     }
 
     const notes = [];
@@ -564,21 +720,68 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
       `HTML 태그를 복사했습니다. (${Array.from(html).length}자${suffix})`,
       "success",
     );
+    return true;
+  }
+
+  function openHtmlPreview(target) {
+    htmlPreviewResult = buildTweetHtmlExport(state, target);
+    const { html, omittedLocalImages } = htmlPreviewResult;
+    elements.htmlPreviewNote.textContent = `직접 올린 이미지 ${omittedLocalImages}장은 루리웹 글쓰기에서 따로 첨부하세요.`;
+    elements.htmlPreviewNote.classList.toggle("hidden", !omittedLocalImages);
+    elements.copyPreviewHtmlBtn.textContent = "HTML 복사";
+    elements.htmlPreviewFrame.srcdoc = `<!doctype html>
+      <html lang="ko">
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width, initial-scale=1">
+      <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http:; media-src https: http:; style-src 'unsafe-inline'">
+      <style>body { margin: 8px; color: #0f1419; background: white; }</style>
+      <body>${html}</body></html>`;
+    elements.htmlPreview.showModal();
+  }
+
+  function moveOrderedPost(target, direction) {
+    const selected = renderer.getEditingTarget();
+    const editedPost = state.replyParents[selected];
+    const nextTarget = movePost(state, target, direction);
+    if (nextTarget === null) {
+      return;
+    }
+    const nextIndex = state.replyParents.indexOf(editedPost);
+    renderer.setEditingTarget(
+      selected === "main" ? "main" : nextIndex >= 0 ? nextIndex : null,
+    );
+    applyStateToInputs();
+    renderPreview();
+    scheduleDraftSave();
+    const row = elements.replyEditorList.querySelector(
+      `[data-reply-index="${nextTarget}"]`,
+    );
+    const button =
+      row?.querySelector(`[data-move-post="${direction}"]:enabled`) ||
+      row?.querySelector("[data-move-post]:enabled");
+    button?.focus({ preventScroll: true });
+    if (row) {
+      scrollWithin(elements.editorPanel, row.firstElementChild);
+    }
+  }
+
+  function getVideoDownloads() {
+    return getOrderedPosts(state).flatMap(({ item: post }) =>
+      (post.videoUrls || []).filter(Boolean).map((url) => ({ post, url })),
+    );
   }
 
   async function downloadTweetVideos() {
-    const urls = Array.isArray(state.videoUrls)
-      ? state.videoUrls.filter(Boolean)
-      : [];
-    if (!urls.length) {
+    const downloads = getVideoDownloads();
+    if (!downloads.length) {
       setStatus("저장할 트윗 영상이 없습니다.", "error");
       return;
     }
 
     elements.downloadVideoBtn.disabled = true;
     setStatus(
-      urls.length > 1
-        ? `영상 ${urls.length}개를 내려받는 중...`
+      downloads.length > 1
+        ? `영상 ${downloads.length}개를 내려받는 중...`
         : "영상을 내려받는 중...",
       "progress",
     );
@@ -586,16 +789,15 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     let savedCount = 0;
     try {
       const timestamp = new Date();
-      for (let index = 0; index < urls.length; index += 1) {
-        const videoUrl = urls[index];
+      for (const [index, { url: videoUrl, post }] of downloads.entries()) {
         const filename = createCaptureFilename(
           {
-            authorHandle: state.authorHandle,
-            authorName: state.authorName,
-            tweetDate: state.tweetDate,
-            sourceUrl: state.sourceUrl,
-            pageIndex: urls.length > 1 ? index + 1 : undefined,
-            pageCount: urls.length > 1 ? urls.length : undefined,
+            authorHandle: post.authorHandle,
+            authorName: post.authorName,
+            tweetDate: post.tweetDate,
+            sourceUrl: post.sourceUrl,
+            pageIndex: index + 1,
+            pageCount: downloads.length,
           },
           "mp4",
           timestamp,
@@ -632,7 +834,7 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
 
       setStatus(
         savedCount
-          ? `영상 ${savedCount}개를 저장했습니다. 커뮤니티에 올린 뒤 태그를 '이미지' 탭에 붙여넣으세요.`
+          ? `영상 ${savedCount}개를 저장했습니다. 루리웹에 올린 뒤 해당 글의 편집창에 HTML을 붙여넣으세요.`
           : "새 탭에서 영상을 열었습니다. 우클릭으로 저장해 주세요.",
         "success",
       );
@@ -685,10 +887,9 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   }
 
   function saveSingleCard(target) {
-    const cards = renderer.getCaptureCards();
     const card =
       target === "main"
-        ? cards[cards.length - 1]
+        ? renderer.getMainCard()
         : elements.captureArea.querySelector(
             `.tweet-card[data-reply-index="${target}"]`,
           );
@@ -701,6 +902,8 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   }
 
   function resetEditors() {
+    activeFetchController?.abort();
+    queuedPaste = false;
     const snapshot = JSON.stringify({
       ...state,
       sourceUrlInput: elements.tweetUrl.value,
@@ -729,16 +932,10 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   }
 
   function onClearTweetUrl() {
+    queuedPaste = false;
     elements.tweetUrl.value = "";
     elements.tweetUrl.focus();
-  }
-
-  function scrollToElement(element) {
-    if (!element) {
-      return;
-    }
-
-    element.scrollIntoView({ block: "start", behavior: "smooth" });
+    scheduleDraftSave();
   }
 
   function setPreviewExpanded(nextExpanded) {
@@ -753,11 +950,8 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     );
 
     if (previewExpanded) {
-      elements.previewFocusBtn.focus();
-      elements.previewFocusBtn.scrollIntoView({
-        block: "start",
-        behavior: "smooth",
-      });
+      elements.previewFocusBtn.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
     }
   }
 
@@ -770,20 +964,20 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   }
 
   function wireEvents() {
-    elements.fetchBtn.addEventListener("click", onFetchClick);
+    elements.fetchBtn.addEventListener("click", () => fetchPostLinks());
+    elements.retryPostsBtn.addEventListener("click", () =>
+      fetchPostLinks(true),
+    );
     elements.clearUrlBtn.addEventListener("click", onClearTweetUrl);
-    elements.tweetUrl.addEventListener("keydown", (event) => {
-      if (event.key === "Enter" && !event.ctrlKey && !event.metaKey) {
-        event.preventDefault();
-        onFetchClick();
-      }
-    });
-
-    // 붙여넣은 값이 트윗 주소면 버튼을 누르지 않아도 바로 불러온다.
+    elements.tweetUrl.addEventListener("input", scheduleDraftSave);
     elements.tweetUrl.addEventListener("paste", () => {
       window.setTimeout(() => {
-        if (/\/status\/\d{5,}/.test(elements.tweetUrl.value)) {
-          onFetchClick();
+        if (getTweetUrls(elements.tweetUrl.value).length) {
+          if (activeFetchController) {
+            queuedPaste = true;
+          } else {
+            fetchPostLinks();
+          }
         }
       }, 0);
     });
@@ -798,23 +992,6 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     elements.likeCount.addEventListener("input", syncFromEditors);
     elements.bookmarkCount.addEventListener("input", syncFromEditors);
     elements.mediaLayout.addEventListener("change", syncFromEditors);
-    if (elements.communityMediaHtml) {
-      elements.communityMediaHtml.addEventListener("input", syncFromEditors);
-    }
-    if (elements.clearCommunityMediaBtn) {
-      elements.clearCommunityMediaBtn.addEventListener("click", () => {
-        state.communityMediaHtml = "";
-        if (elements.communityMediaHtml) {
-          elements.communityMediaHtml.value = "";
-        }
-        updateCommunityMediaFeedback();
-        scheduleDraftSave();
-        setStatus("커뮤니티 업로드 태그를 비웠습니다.");
-      });
-    }
-    if (elements.copyMergedHtmlBtn) {
-      elements.copyMergedHtmlBtn.addEventListener("click", copyThreadHtml);
-    }
     elements.threadLayout.addEventListener("change", syncFromEditors);
     elements.showReplyToggle.addEventListener("change", syncFromEditors);
     elements.showReplyMediaToggle.addEventListener("change", syncFromEditors);
@@ -909,7 +1086,23 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
       editCard(replyIndex === undefined ? "main" : Number(replyIndex));
     });
     elements.copyTextBtn.addEventListener("click", copyThreadText);
-    elements.copyHtmlBtn.addEventListener("click", copyThreadHtml);
+    elements.copyHtmlBtn.addEventListener("click", () => copyThreadHtml());
+    elements.previewHtmlBtn.addEventListener("click", () => openHtmlPreview());
+    elements.copyPreviewHtmlBtn.addEventListener("click", async () => {
+      const result = htmlPreviewResult;
+      if (result) {
+        const copied = await copyHtmlResult(result);
+        if (htmlPreviewResult === result) {
+          elements.copyPreviewHtmlBtn.textContent = copied
+            ? "복사 완료"
+            : "복사 다시 시도";
+        }
+      }
+    });
+    elements.htmlPreview.addEventListener("close", () => {
+      htmlPreviewResult = null;
+      elements.htmlPreviewFrame.removeAttribute("srcdoc");
+    });
     if (elements.downloadVideoBtn) {
       elements.downloadVideoBtn.addEventListener("click", downloadTweetVideos);
     }
@@ -946,6 +1139,9 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
     });
 
     document.addEventListener("keydown", (event) => {
+      if (elements.htmlPreview.open) {
+        return;
+      }
       if (event.key === "Escape") {
         if (!elements.saveChoice.classList.contains("hidden")) {
           event.preventDefault();
@@ -988,13 +1184,10 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
         rootStyle.setProperty("--vv-height", `${viewport.height}px`);
 
         const focused = document.activeElement;
-        if (
-          keyboardOpen &&
-          focused &&
-          focused.closest(".editor-panel, .settings-panel")
-        ) {
+        const panel = focused?.closest(".editor-panel, .settings-panel");
+        if (keyboardOpen && panel && !desktopQuery.matches) {
           window.requestAnimationFrame(() => {
-            focused.scrollIntoView({ block: "center" });
+            scrollWithin(panel, focused);
           });
         }
       };
@@ -1031,5 +1224,4 @@ import { createRenderer } from "./src/render.js?v=html-export-20261209";
   setEditorTab(activeEditorTab);
   renderPreview();
   restoreDraft();
-  updateCommunityMediaFeedback();
 })();

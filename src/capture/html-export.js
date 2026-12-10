@@ -1,21 +1,22 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=html-export-20261209";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=post-editor-20261210";
+import { getOrderedPosts } from "../domain/post-order.js?v=post-editor-20261210";
 import {
   formatQuoteText,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=html-export-20261209";
+} from "../domain/tweet-model.js?v=post-editor-20261210";
 import {
   getVisibleMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=html-export-20261209";
-import { resolveSourceMeta } from "../render/source-meta.js?v=html-export-20261209";
-import { tokenizeTextLinks } from "../render/text.js?v=html-export-20261209";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=html-export-20261209";
+} from "../media.js?v=post-editor-20261210";
+import { resolveSourceMeta } from "../render/source-meta.js?v=post-editor-20261210";
+import { tokenizeTextLinks } from "../render/text.js?v=post-editor-20261210";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=post-editor-20261210";
 import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "../utils.js?v=html-export-20261209";
+} from "../utils.js?v=post-editor-20261210";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
@@ -57,48 +58,40 @@ function toExportImageUrl(value, fallbackRemoteUrl = "") {
 
 export function parseCommunityMediaTags(rawInput) {
   const text = String(rawInput || "").trim();
-  if (!text) {
-    return [];
-  }
-
-  const items = [];
-  const seen = new Set();
-  const pushItem = (type, src) => {
-    const cleaned = String(src || "")
-      .trim()
-      .replace(/&amp;/gi, "&");
-    if (!isSafeHttpUrl(cleaned) || seen.has(cleaned)) {
-      return;
-    }
-    seen.add(cleaned);
-    items.push({ type, src: cleaned });
-  };
-
-  // <video ... src="..."> / <source ... src="..."> / <img ... src="..."> 태그 우선 추출
   const tagPattern =
-    /<(video|source|img)\b[^>]*?\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi;
-  let matchedAnyTag = false;
-  for (const match of text.matchAll(tagPattern)) {
-    matchedAnyTag = true;
-    const tag = String(match[1] || "").toLowerCase();
-    const src = match[2] || match[3] || match[4] || "";
-    const isVideo =
-      tag === "video" ||
-      tag === "source" ||
-      /\.(?:mp4|webm|mov)(?:$|[?#])/i.test(src);
-    pushItem(isVideo ? "video" : "image", src);
-  }
-
-  // 태그 없이 URL만 줄 단위로 붙여넣은 경우도 지원
-  if (!matchedAnyTag) {
-    for (const match of text.matchAll(/https?:\/\/[^\s"'<>]+/gi)) {
-      const url = match[0];
-      const isVideo = /\.(?:mp4|webm|mov)(?:$|[?#])/i.test(url);
-      pushItem(isVideo ? "video" : "image", url);
+    /<!--[\s\S]*?(?:-->|$)|<(script|style|textarea|title|template)(?=[\s>])(?:"[^"]*"|'[^']*'|[^'">])*?>[\s\S]*?(?:<\/\1\s*>|$)|<(\/?[a-z][\w:-]*)(?=[\s/>])((?:"[^"]*"|'[^']*'|[^'">])*)>/gi;
+  const attributePattern =
+    /([^\s=/>]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g;
+  let inVideo = false;
+  let hasMarkup = false;
+  for (const [, , name, attributes] of text.matchAll(tagPattern)) {
+    hasMarkup = true;
+    const tag = name?.toLowerCase();
+    if (tag === "video" || tag === "/video") {
+      inVideo = tag === "video";
+    }
+    if (tag !== "video" && tag !== "img" && !(tag === "source" && inVideo)) {
+      continue;
+    }
+    const source = [...attributes.matchAll(attributePattern)].find(
+      ([, attribute]) => attribute.toLowerCase() === "src",
+    );
+    const src = (source?.[2] ?? source?.[3] ?? source?.[4] ?? "")
+      .trim()
+      .replace(/&(?:amp|#0*38|#x0*26);/gi, "&")
+      .replace(/^\/\//, "https://");
+    if (isSafeHttpUrl(src)) {
+      return [{ type: tag === "img" ? "image" : "video", src }];
     }
   }
 
-  return items;
+  // URL을 직접 붙여넣은 경우도 지원한다.
+  const url = hasMarkup ? "" : text.match(/https?:\/\/[^\s"'<>]+/i)?.[0];
+  if (url) {
+    const type = /\.(?:mp4|webm|mov)(?:$|[?#])/i.test(url) ? "video" : "image";
+    return [{ type, src: url }];
+  }
+  return [];
 }
 
 function renderCommunityMediaHtml(items) {
@@ -292,6 +285,7 @@ function renderPostBlockHtml(post, options = {}) {
     communityMediaHtml = "",
     bodyFontPx = BODY_FONT_PX.xlarge,
     tracker = null,
+    metricsPost = post,
   } = options;
 
   const displayName = String(post.authorName || "").trim() || "X User";
@@ -300,7 +294,7 @@ function renderPostBlockHtml(post, options = {}) {
   const text = String(post.text || "").trim();
   const translation = String(post.translationText || "").trim();
   // 사용자가 커뮤니티에 직접 올린 태그(<video>/<img ...>)를 입력했으면
-  // 메인 트윗의 기본 썸네일/이미지 대신 해당 미디어를 카드 안에 바로 삽입한다.
+  // 각 글의 기본 썸네일/이미지 대신 해당 미디어를 카드 안에 삽입한다.
   const mediaHtml = communityMediaHtml
     ? communityMediaHtml
     : renderMediaHtml(
@@ -325,9 +319,9 @@ function renderPostBlockHtml(post, options = {}) {
 
   // 실제 X 상세 화면 순서: 본문/미디어/인용 -> 날짜·출처 -> 반응 수치 -> 출처 URL
   const timestampHtml = showFooter
-    ? renderTimestampHtml(post.tweetDate, post.sourceUrl)
+    ? renderTimestampHtml(metricsPost.tweetDate, metricsPost.sourceUrl)
     : "";
-  const actionsHtml = showActions ? renderActionsHtml(post) : "";
+  const actionsHtml = showActions ? renderActionsHtml(metricsPost) : "";
   const sourceUrlHtml = showFooter ? renderSourceUrlHtml(post.sourceUrl) : "";
 
   const blockStyle = isContinuation
@@ -341,33 +335,50 @@ function handleKey(value) {
   return normalizeHandle(value, "").replace(/^@/, "").toLowerCase();
 }
 
-function buildOrderedPosts(state) {
-  const posts = [];
-
-  if (
-    state.showReply &&
-    Array.isArray(state.replyParents) &&
-    state.replyParents.length
-  ) {
-    for (let index = state.replyParents.length - 1; index >= 0; index -= 1) {
-      const item = state.replyParents[index];
-      if (!item || item.visible === false || !hasRenderableReply(item)) {
-        continue;
+function buildOrderedPosts(state, target) {
+  return getOrderedPosts(state)
+    .filter(({ item, target: postTarget }) => {
+      if (!item || item.pendingUrl) {
+        return false;
       }
-
-      posts.push({
-        isMain: false,
-        authorName: String(item.authorName || "").trim() || "답글",
-        authorHandle: normalizeHandle(item.authorHandle, ""),
-        avatarSrc: String(item.authorProfileImageSrc || "").trim(),
-        avatarRemoteUrl: String(item.authorProfileImageRemoteUrl || "").trim(),
-        text: stripLeadingReplyMentions(
-          String(item.text || "").replace(/\r\n/g, "\n"),
+      if (target !== undefined) {
+        return target === postTarget;
+      }
+      return (
+        postTarget === "main" ||
+        (state.showReply && item.visible !== false && hasRenderableReply(item))
+      );
+    })
+    .map(({ item, target: postTarget }) => {
+      const isMain = postTarget === "main";
+      const body = String((isMain ? item.tweetText : item.text) || "").replace(
+        /\r\n/g,
+        "\n",
+      );
+      const mediaItems = isMain ? item.imageDataUrls : item.dataUrls;
+      return {
+        authorName:
+          String(item.authorName || "").trim() || (isMain ? "X User" : "답글"),
+        authorHandle: normalizeHandle(item.authorHandle, isMain ? "@x" : ""),
+        avatarSrc: String(
+          (isMain ? item.profileImageSrc : item.authorProfileImageSrc) || "",
+        ).trim(),
+        avatarRemoteUrl: String(
+          (isMain
+            ? item.profileImageRemoteUrl
+            : item.authorProfileImageRemoteUrl) || "",
+        ).trim(),
+        text: (isMain || item.linkedPost
+          ? body
+          : stripLeadingReplyMentions(body)
         ).trim(),
         translationText: String(item.translationText || "")
           .replace(/\r\n/g, "\n")
           .trim(),
-        media: state.showReplyMedia ? getVisibleMediaItems(item.dataUrls) : [],
+        media:
+          isMain || state.showReplyMedia
+            ? getVisibleMediaItems(mediaItems)
+            : [],
         mediaLayout: normalizeMediaLayout(item.mediaLayout),
         replyCount: String(item.replyCount || "").trim() || "0",
         retweetCount: String(item.retweetCount || "").trim() || "0",
@@ -375,44 +386,38 @@ function buildOrderedPosts(state) {
         bookmarkCount: String(item.bookmarkCount || "").trim() || "0",
         tweetDate: String(item.tweetDate || "").trim() || "날짜",
         sourceUrl: String(item.sourceUrl || "").trim(),
-      });
-    }
-  }
-
-  posts.push({
-    isMain: true,
-    authorName: String(state.authorName || "").trim() || "X User",
-    authorHandle: normalizeHandle(state.authorHandle, "@x"),
-    avatarSrc: String(state.profileImageSrc || "").trim(),
-    avatarRemoteUrl: String(state.profileImageRemoteUrl || "").trim(),
-    text: String(state.tweetText || "")
-      .replace(/\r\n/g, "\n")
-      .trim(),
-    translationText: String(state.translationText || "")
-      .replace(/\r\n/g, "\n")
-      .trim(),
-    media: getVisibleMediaItems(state.imageDataUrls),
-    mediaLayout: normalizeMediaLayout(state.mediaLayout),
-    replyCount: String(state.replyCount || "").trim() || "0",
-    retweetCount: String(state.retweetCount || "").trim() || "0",
-    likeCount: String(state.likeCount || "").trim() || "0",
-    bookmarkCount: String(state.bookmarkCount || "").trim() || "0",
-    tweetDate: String(state.tweetDate || "").trim() || "날짜",
-    sourceUrl: String(state.sourceUrl || "").trim(),
-  });
-
-  return posts;
+        communityMediaHtml: item.communityMediaHtml,
+        quoteState: isMain
+          ? state
+          : item.quote && {
+              ...item.quote,
+              showQuote: true,
+              showQuoteMedia: true,
+            },
+      };
+    });
 }
 
-export function buildTweetHtmlExport(state = {}) {
+export function buildTweetHtmlExport(state = {}, target) {
   const tracker = { omittedLocalImages: 0 };
-  const posts = buildOrderedPosts(state);
-  const quoteHtml = renderQuoteHtml(state, tracker);
-  const communityMediaItems = parseCommunityMediaTags(state.communityMediaHtml);
-  const communityMediaHtml = renderCommunityMediaHtml(communityMediaItems);
+  const posts = buildOrderedPosts(state, target);
+  let communityMediaCount = 0;
   const bodyFontPx = resolveBodyFontPx(state.captureFontSize);
   const isMerged = state.threadLayout === "merged" && posts.length > 1;
   const cardStyle = `border:1px solid ${CARD_BORDER};border-radius:16px;padding:18px 18px 14px;box-sizing:border-box;`;
+  const renderPost = (post, options = {}) => {
+    const items = parseCommunityMediaTags(post.communityMediaHtml);
+    communityMediaCount += items.length;
+    return renderPostBlockHtml(post, {
+      ...options,
+      quoteHtml: post.quoteState
+        ? renderQuoteHtml(post.quoteState, tracker)
+        : "",
+      communityMediaHtml: renderCommunityMediaHtml(items),
+      bodyFontPx,
+      tracker,
+    });
+  };
 
   let innerHtml = "";
   if (isMerged) {
@@ -424,15 +429,12 @@ export function buildTweetHtmlExport(state = {}) {
           previous &&
           handleKey(previous.authorHandle) &&
           handleKey(previous.authorHandle) === handleKey(post.authorHandle);
-        return renderPostBlockHtml(post, {
+        return renderPost(post, {
           compactHeader: Boolean(sameAuthor),
           showActions: isLast,
           showFooter: isLast,
           isContinuation: index > 0,
-          quoteHtml: post.isMain ? quoteHtml : "",
-          communityMediaHtml: post.isMain ? communityMediaHtml : "",
-          bodyFontPx,
-          tracker,
+          metricsPost: posts[0],
         });
       })
       .join("");
@@ -442,12 +444,7 @@ export function buildTweetHtmlExport(state = {}) {
       .map((post, index) => {
         const marginBottom =
           index < posts.length - 1 ? "margin-bottom:12px;" : "";
-        const content = renderPostBlockHtml(post, {
-          quoteHtml: post.isMain ? quoteHtml : "",
-          communityMediaHtml: post.isMain ? communityMediaHtml : "",
-          bodyFontPx,
-          tracker,
-        });
+        const content = renderPost(post);
         return `<div style="${cardStyle}${marginBottom}">${content}</div>`;
       })
       .join("");
@@ -456,7 +453,7 @@ export function buildTweetHtmlExport(state = {}) {
   return {
     html: `<div style="max-width:540px;margin:12px auto;font-family:${FONT_STACK};box-sizing:border-box;">${innerHtml}</div>`,
     omittedLocalImages: tracker.omittedLocalImages,
-    communityMediaCount: communityMediaItems.length,
+    communityMediaCount,
   };
 }
 

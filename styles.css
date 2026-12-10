@@ -669,6 +669,22 @@ textarea:focus-visible {
   gap: 8px;
 }
 
+.post-move-controls {
+  display: flex;
+  grid-column: -2 / -1;
+  grid-row: 1;
+  gap: 4px;
+}
+
+.reply-editor-header:has(.post-move-controls) {
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+}
+
+.post-move-controls .btn {
+  min-width: 34px;
+  padding-inline: 7px;
+}
+
 .thread-editor-sequence {
   width: 26px;
   height: 26px;
@@ -1174,7 +1190,7 @@ textarea:focus-visible {
 .capture-reply-list {
   display: grid;
   gap: 12px;
-  margin: 0 0 12px;
+  margin: 0;
 }
 
 .reply-item {
@@ -1517,6 +1533,7 @@ textarea:focus-visible {
       "actions preview"
       "download preview";
     grid-template-columns: clamp(360px, 40%, 480px) minmax(0, 1fr);
+    grid-template-rows: repeat(6, max-content) minmax(max-content, 1fr);
     column-gap: 18px;
     align-items: start;
   }
@@ -1536,6 +1553,9 @@ textarea:focus-visible {
 
   .editor-panel {
     grid-area: editor;
+    max-height: max(320px, calc(100dvh - 210px));
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
   }
 
   .settings-panel {
@@ -1546,6 +1566,10 @@ textarea:focus-visible {
     position: sticky;
     top: 12px;
     grid-area: preview;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-gutter: stable;
   }
 
   .actions {
@@ -1575,6 +1599,9 @@ body.is-preview-expanded .panel:not(.preview-panel) {
 }
 
 body.is-preview-expanded .preview-panel {
+  position: static;
+  max-height: none;
+  overflow: visible;
   margin-top: 0;
   padding: 0;
   border: 0;
@@ -1625,18 +1652,20 @@ body.is-preview-expanded .preview-panel .panel-heading {
   min-width: 0;
 }
 
-.url-field input {
+.url-field textarea {
+  display: block;
+  height: auto;
   min-height: 48px;
   padding-right: 46px;
+  resize: vertical;
 }
 
 .url-clear {
   position: absolute;
-  top: 50%;
+  top: 2px;
   right: 2px;
   width: 44px;
   height: 44px;
-  transform: translateY(-50%);
   display: grid;
   place-items: center;
   border: 0;
@@ -1655,7 +1684,7 @@ body.is-preview-expanded .preview-panel .panel-heading {
   stroke-linecap: round;
 }
 
-.url-field input:placeholder-shown + .url-clear {
+.url-field textarea:placeholder-shown + .url-clear {
   display: none;
 }
 
@@ -1749,15 +1778,18 @@ body.is-capturing .capture-area .tweet-card.is-editing {
   margin: 0;
 }
 
-.capture-area[data-thread-layout="merged"] .capture-reply-list .tweet-card {
+body:not(.is-capturing-card)
+  .capture-area[data-thread-layout="merged"]
+  .tweet-card:not(:last-child) {
   padding-bottom: 0;
   border-bottom: 0;
 }
 
-.capture-area[data-thread-layout="merged"]
-  .capture-reply-list
+body:not(.is-capturing-card)
+  .capture-area[data-thread-layout="merged"]
   .tweet-card
-  :is(.tweet-actions, .tweet-foot) {
+  > :is(.tweet-actions, .tweet-foot),
+body.is-capturing-card .merged-thread-summary {
   display: none;
 }
 
@@ -1765,7 +1797,8 @@ body.is-capturing .capture-area .tweet-card.is-editing {
   border-top: 0;
 }
 
-.capture-area[data-thread-layout="merged"]
+body:not(.is-capturing-card)
+  .capture-area[data-thread-layout="merged"]
   .tweet-card.is-merge-continuation
   .tweet-head {
   display: none;
@@ -2213,6 +2246,12 @@ body[data-sheet] .toast {
 }
 
 @media (min-width: 980px) {
+  body.is-capturing .preview-panel {
+    position: static;
+    max-height: none;
+    overflow: visible;
+  }
+
   .actions {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2232,7 +2271,7 @@ body[data-sheet] .toast {
 
 /* 이전 글의 출처 주소는 그 글만 따로 저장할 때만 보인다. 한 장으로 저장할
  * 때는 지금처럼 맨 아래 글에만 출처가 남는다. */
-.capture-reply-list .tweet-original-url {
+.capture-reply-list .tweet-card:not(:last-child) .tweet-original-url {
   display: none;
 }
 
@@ -2268,6 +2307,14 @@ body.is-capturing-card .capture-reply-list .tweet-original-url {
 
 .preview-panel .panel-heading .btn {
   flex: 0 0 auto;
+}
+
+@media (max-width: 979px) {
+  .preview-panel .panel-heading {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 6px;
+  }
 }
 
 .tweet-media,
@@ -2404,4 +2451,45 @@ body.is-capturing-card .capture-reply-list .tweet-original-url {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
+}
+
+#retryPostsBtn {
+  margin-top: 8px;
+}
+
+.html-preview {
+  width: min(620px, calc(100vw - 24px));
+  max-height: 90dvh;
+  padding: 12px;
+  color: var(--ink);
+  background: var(--sheet-bg);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+
+.html-preview::backdrop {
+  background: rgb(0 0 0 / 70%);
+}
+
+.html-preview-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.html-preview-heading h2 {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 16px;
+}
+
+.html-preview iframe {
+  display: block;
+  width: 100%;
+  height: min(68dvh, 660px);
+  border: 0;
+  border-radius: 8px;
+  background: white;
 }

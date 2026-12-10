@@ -1,20 +1,21 @@
-import { getVisibleMediaSrcs } from "../media.js?v=html-export-20261209";
+import { getVisibleMediaSrcs } from "../media.js?v=post-editor-20261210";
 import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "../utils.js?v=html-export-20261209";
-import { createTweetActionItem } from "./action-item.js?v=html-export-20261209";
-import { populateTweetMedia } from "./media.js?v=html-export-20261209";
-import { resolveSourceMeta } from "./source-meta.js?v=html-export-20261209";
-import { renderTextWithLinks } from "./text.js?v=html-export-20261209";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=html-export-20261209";
+} from "../utils.js?v=post-editor-20261210";
+import { createTweetActionItem } from "./action-item.js?v=post-editor-20261210";
+import { populateTweetMedia } from "./media.js?v=post-editor-20261210";
+import { resolveSourceMeta } from "./source-meta.js?v=post-editor-20261210";
+import { renderTextWithLinks } from "./text.js?v=post-editor-20261210";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=post-editor-20261210";
 
 export function createReplyTweetCard(item, options) {
   const authorName = String((item && item.authorName) || "").trim();
   const authorHandle = normalizeHandle(item && item.authorHandle, "");
-  const text = stripLeadingReplyMentions(
-    String((item && item.text) || "").replace(/\r\n/g, "\n"),
+  const body = String((item && item.text) || "").replace(/\r\n/g, "\n");
+  const text = (
+    item.linkedPost ? body : stripLeadingReplyMentions(body)
   ).trim();
   const translation = String((item && item.translationText) || "")
     .replace(/\r\n/g, "\n")

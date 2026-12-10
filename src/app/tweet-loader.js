@@ -2,26 +2,26 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=html-export-20261209";
+} from "../domain/tweet-model.js?v=post-editor-20261210";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=html-export-20261209";
+} from "../media.js?v=post-editor-20261210";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=html-export-20261209";
+} from "../utils.js?v=post-editor-20261210";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=html-export-20261209";
+} from "../twitter-api.js?v=post-editor-20261210";
 
 async function normalizeReplyParents(replyParentMetas, options = {}) {
   return await Promise.all(
@@ -53,6 +53,68 @@ async function normalizeReplyParents(replyParentMetas, options = {}) {
         });
       }),
   );
+}
+
+export function getTweetUrls(input) {
+  const urls = new Map();
+  const candidates = String(input || "").matchAll(/https?:\/\/[^\s<>"',;]+/gi);
+  for (const [candidate] of candidates) {
+    try {
+      const { tweetId, preferredUrl } = normalizeUrl(candidate);
+      if (!urls.has(tweetId)) {
+        urls.set(tweetId, preferredUrl);
+      }
+    } catch {
+      // 함께 붙여넣은 본문이나 다른 웹사이트의 링크는 건너뛴다.
+    }
+  }
+  return [...urls.values()];
+}
+
+export async function loadTweetBatch(requests, options = {}) {
+  const results = [];
+  for (const [index, request] of requests.entries()) {
+    options.signal?.throwIfAborted();
+    options.onBatchProgress?.(index + 1, requests.length);
+    try {
+      const result = await loadTweetFromUrl(request.url, {
+        ...options,
+        includeReplyParents: request.includeReplyParents,
+      });
+      results.push({ ...request, ...result });
+    } catch (error) {
+      if (options.signal?.aborted) {
+        throw error;
+      }
+      results.push({ ...request, error });
+    }
+  }
+  options.signal?.throwIfAborted();
+  return results;
+}
+
+export function toLinkedPost(post, inputUrl) {
+  return {
+    ...createReplyParentState({
+      ...post,
+      linkedPost: true,
+      text: post.tweetText,
+      authorProfileImageSrc: post.profileImageSrc,
+      authorProfileImageRemoteUrl: post.profileImageRemoteUrl,
+      dataUrls: post.imageDataUrls,
+    }),
+    inputUrl,
+    linkedPost: true,
+    videoUrls: post.videoUrls,
+    quote: {
+      quoteAuthorName: post.quoteAuthorName,
+      quoteAuthorHandle: post.quoteAuthorHandle,
+      quoteAuthorProfileImageSrc: post.quoteAuthorProfileImageSrc,
+      quoteAuthorProfileImageRemoteUrl: post.quoteAuthorProfileImageRemoteUrl,
+      quoteText: post.quoteText,
+      quoteDataUrls: post.quoteDataUrls,
+    },
+  };
 }
 
 export async function loadTweetFromUrl(tweetUrl, options = {}) {

@@ -2,23 +2,28 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=html-export-20261209";
+} from "../utils.js?v=post-editor-20261210";
 import {
   DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=html-export-20261209";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=html-export-20261209";
+} from "../media.js?v=post-editor-20261210";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=post-editor-20261210";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
+export const EMPTY_POST_TEXT = "캡처할 트윗 본문이 여기에 표시됩니다.";
 
 export function createInitialState() {
   return {
     sourceUrl: "",
+    inputUrl: "",
     authorName: "X User",
     authorHandle: "@x",
     replyParents: [],
+    multiPost: false,
+    mainPostPosition: null,
+    hasManualPost: false,
     quoteAuthorName: "",
     quoteAuthorHandle: "",
     quoteAuthorProfileImageSrc: "",
@@ -37,7 +42,7 @@ export function createInitialState() {
     quoteTextMode: "full",
     quoteMediaLayout: DEFAULT_MEDIA_LAYOUT,
     tweetDate: currentDateTimeLabel(),
-    tweetText: "캡처할 트윗 본문이 여기에 표시됩니다.",
+    tweetText: EMPTY_POST_TEXT,
     translationText: "",
     profileImageSrc: "",
     profileImageRemoteUrl: "",
@@ -50,13 +55,12 @@ export function createInitialState() {
 }
 
 export function createReplyParentState(meta = {}) {
+  const text = String(meta.text || "").replace(/\r\n/g, "\n");
   return {
     visible: meta.visible !== false,
     authorName: String(meta.authorName || "").trim(),
     authorHandle: normalizeHandle(meta.authorHandle, ""),
-    text: stripLeadingReplyMentions(
-      String(meta.text || "").replace(/\r\n/g, "\n"),
-    ).trim(),
+    text: (meta.linkedPost ? text : stripLeadingReplyMentions(text)).trim(),
     translationText: String(meta.translationText || "")
       .replace(/\r\n/g, "\n")
       .trim(),
@@ -72,11 +76,14 @@ export function createReplyParentState(meta = {}) {
       meta.authorProfileImageRemoteUrl || "",
     ).trim(),
     dataUrls: normalizeMediaItems(meta.dataUrls),
+    communityMediaHtml: String(meta.communityMediaHtml || ""),
   };
 }
 
 export function hasRenderableReply(item) {
   return Boolean(
+    item.linkedPost ||
+    String(item.communityMediaHtml || "").trim() ||
     String(item.text || "").trim() ||
     String(item.translationText || "").trim() ||
     normalizeMediaItems(item.dataUrls).length,

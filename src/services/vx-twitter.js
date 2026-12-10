@@ -7,13 +7,13 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=html-export-20261209";
-import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=html-export-20261209";
+} from "../utils.js?v=post-editor-20261210";
+import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=post-editor-20261210";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=html-export-20261209";
-import { fetchWithTimeout } from "./http.js?v=html-export-20261209";
+} from "../media.js?v=post-editor-20261210";
+import { fetchWithTimeout } from "./http.js?v=post-editor-20261210";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {
@@ -1064,12 +1064,15 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
   const contentPayload = retweetedPayload || payload;
   const quotePayload =
     pickVxQuotePayload(contentPayload) || pickVxQuotePayload(payload);
-  const replyParentPayloads = await resolveReplyParentPayloads(
-    contentPayload,
-    payload,
-    MAX_REPLY_PARENTS,
-    options,
-  );
+  const replyParentPayloads =
+    options.includeReplyParents === false
+      ? []
+      : await resolveReplyParentPayloads(
+          contentPayload,
+          payload,
+          MAX_REPLY_PARENTS,
+          options,
+        );
   const retweeterName = pickVxName(payload, "X User");
   const retweeterHandle = pickVxHandle(payload, "@x");
   const retweeterProfileImageUrl = pickVxProfileImage(payload);

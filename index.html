@@ -33,7 +33,7 @@
     />
     <link
       rel="stylesheet"
-      href="./styles.css?v=html-export-20261209&amp;rev=fluid-preview"
+      href="./styles.css?v=post-editor-20261210&amp;rev=fluid-preview"
     />
   </head>
   <body>
@@ -41,7 +41,7 @@
       <header class="hero">
         <div class="hero-title">
           <h1>X 콘텐츠 캡처</h1>
-          <p class="hero-text">트윗 URL을 붙여넣고 카드 형태로 저장하세요.</p>
+          <p class="hero-text">X 게시글을 카드 형태로 저장하세요.</p>
         </div>
         <button id="resetBtn" class="btn btn-ghost btn-small" type="button">
           초기화
@@ -49,16 +49,17 @@
       </header>
 
       <section class="panel fetch-panel">
-        <label for="tweetUrl">트윗 URL</label>
+        <label for="tweetUrl">X 게시글 링크</label>
         <div class="url-row">
           <div class="url-field">
-            <input
+            <textarea
               id="tweetUrl"
-              type="url"
               inputmode="url"
-              placeholder="트윗 URL 붙여넣기"
+              rows="2"
+              placeholder="X 링크 붙여넣기 (여러 개는 줄바꿈)"
               autocomplete="off"
-            />
+              spellcheck="false"
+            ></textarea>
             <button
               id="clearUrlBtn"
               class="url-clear"
@@ -70,8 +71,17 @@
               </svg>
             </button>
           </div>
-          <button id="fetchBtn" class="btn btn-accent">불러오기</button>
+          <button id="fetchBtn" class="btn btn-accent" type="button">
+            불러오기
+          </button>
         </div>
+        <button
+          id="retryPostsBtn"
+          class="btn btn-ghost btn-small hidden"
+          type="button"
+        >
+          실패한 링크 다시 시도
+        </button>
       </section>
 
       <section class="panel editor-panel">
@@ -274,6 +284,7 @@
                 이 글만 이미지로 저장
               </button>
 
+              <div id="mainCommunityMedia"></div>
               <details id="mainMetaSection" class="editor-subsection">
                 <summary>
                   <span>작성자 · 날짜 · 반응 수</span>
@@ -388,8 +399,8 @@
             aria-labelledby="editorReplyTab"
           >
             <div class="editor-pane-heading">
-              <h3>대화의 이전 글</h3>
-              <p>누른 글만 펼쳐집니다. 미리보기의 글을 눌러도 열립니다.</p>
+              <h3 id="threadEditorTitle">대화의 이전 글</h3>
+              <p>화살표로 순서를 바꾸고, 글을 눌러 편집하세요.</p>
             </div>
             <div class="editor-pane-content">
               <div class="field-group">
@@ -405,7 +416,7 @@
               <div class="option-row option-row-inline">
                 <label class="check-option" for="showReplyToggle">
                   <input id="showReplyToggle" type="checkbox" checked />
-                  답글 표시
+                  <span id="threadVisibilityLabel">답글 표시</span>
                 </label>
                 <label class="check-option" for="showReplyMediaToggle">
                   <input id="showReplyMediaToggle" type="checkbox" checked />
@@ -581,6 +592,13 @@
             HTML 복사
           </button>
           <button
+            id="previewHtmlBtn"
+            class="btn btn-ghost btn-small"
+            type="button"
+          >
+            HTML 미리보기
+          </button>
+          <button
             id="downloadVideoBtn"
             class="btn btn-ghost btn-small hidden"
             type="button"
@@ -736,44 +754,42 @@
             </footer>
           </article>
         </div>
+      </section>
 
-        <details
-          id="communityMediaSection"
-          class="editor-subsection community-media-box"
-        >
+      <template id="communityMediaTemplate">
+        <details class="editor-subsection community-media-box">
           <summary>
             <span>루리웹 영상·이미지 태그 합치기</span>
-            <small id="communityMediaBadge">HTML 복사 시 카드 안에 삽입</small>
+            <small data-media-badge>HTML 복사에 적용</small>
           </summary>
           <div class="editor-subsection-content community-media-content">
             <p class="settings-hint">
-              1) 루리웹 글쓰기에 영상·이미지를 올린 뒤 HTML 모드에서 나온
-              <code>&lt;video ...&gt;</code> 또는
-              <code>&lt;img ...&gt;</code> 태그를 통째로 복사하세요.<br />
-              2) 아래 칸에 붙여넣고 <b>합쳐서 HTML 복사</b>를 누르면 카드 안에
-              자동으로 들어갑니다.
+              루리웹 글쓰기에서 HTML을 통째로 붙여넣으면 첫 번째 영상 또는
+              이미지가 이 글에 적용됩니다.
             </p>
             <textarea
-              id="communityMediaHtml"
+              aria-label="이 글의 루리웹 HTML"
               rows="3"
-              placeholder='예: &lt;p&gt;&lt;video ... src="https://i1.ruliweb.com/...mp4"&gt;&lt;/video&gt;&lt;/p&gt;'
+              placeholder="루리웹 HTML 붙여넣기"
             ></textarea>
-            <p
-              id="communityMediaStatus"
-              class="settings-hint"
-              aria-live="polite"
-            ></p>
             <div class="community-media-actions">
               <button
-                id="copyMergedHtmlBtn"
                 class="btn btn-accent btn-small"
+                data-copy-post
                 type="button"
               >
-                합쳐서 HTML 복사
+                이 글만 HTML 복사
               </button>
               <button
-                id="clearCommunityMediaBtn"
                 class="btn btn-ghost btn-small"
+                data-preview-post
+                type="button"
+              >
+                미리보기
+              </button>
+              <button
+                class="btn btn-ghost btn-small"
+                data-clear-media
                 type="button"
               >
                 비우기
@@ -781,7 +797,7 @@
             </div>
           </div>
         </details>
-      </section>
+      </template>
 
       <div class="actions">
         <button id="openStyleBtn" class="btn btn-ghost" type="button">
@@ -843,6 +859,33 @@
         <form method="dialog"><button class="btn btn-ghost">닫기</button></form>
       </dialog>
 
+      <dialog
+        id="htmlPreview"
+        class="html-preview"
+        aria-labelledby="htmlPreviewTitle"
+      >
+        <div class="html-preview-heading">
+          <h2 id="htmlPreviewTitle">루리웹용 HTML 미리보기</h2>
+          <button
+            id="copyPreviewHtmlBtn"
+            class="btn btn-accent btn-small"
+            type="button"
+          >
+            HTML 복사
+          </button>
+          <form method="dialog">
+            <button class="btn btn-ghost btn-small">닫기</button>
+          </form>
+        </div>
+        <p id="htmlPreviewNote" class="settings-hint hidden"></p>
+        <iframe
+          id="htmlPreviewFrame"
+          title="복사할 HTML 결과"
+          sandbox
+          referrerpolicy="no-referrer"
+        ></iframe>
+      </dialog>
+
       <div id="toast" class="toast hidden">
         <p id="statusText" class="status" role="status" aria-live="polite"></p>
         <button
@@ -854,6 +897,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=html-export-20261209"></script>
+    <script type="module" src="./app.js?v=post-editor-20261210"></script>
   </body>
 </html>

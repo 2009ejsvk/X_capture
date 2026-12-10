@@ -3,7 +3,7 @@ import {
   normalizeHandle,
   stripLeadingReplyMentions,
   toDisplayText,
-} from "./utils.js?v=html-export-20261209";
+} from "./utils.js?v=post-editor-20261210";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -14,27 +14,43 @@ import {
   normalizeExportFormat,
   normalizeExportScale,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=html-export-20261209";
+} from "./domain/capture-settings.js?v=post-editor-20261210";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=html-export-20261209";
+} from "./media.js?v=post-editor-20261210";
 import {
   formatQuoteText,
   normalizeQuoteTextMode,
-} from "./domain/tweet-model.js?v=html-export-20261209";
-import { createMediaSelector } from "./render/media-selector.js?v=html-export-20261209";
-import { populateTweetMedia } from "./render/media.js?v=html-export-20261209";
-import { createReplyTweetCard } from "./render/reply-card.js?v=html-export-20261209";
-import { resolveSourceMeta } from "./render/source-meta.js?v=html-export-20261209";
-import { renderTextWithLinks } from "./render/text.js?v=html-export-20261209";
+} from "./domain/tweet-model.js?v=post-editor-20261210";
+import { getOrderedPosts } from "./domain/post-order.js?v=post-editor-20261210";
+import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=post-editor-20261210";
+import { createMediaSelector } from "./render/media-selector.js?v=post-editor-20261210";
+import { populateTweetMedia } from "./render/media.js?v=post-editor-20261210";
+import { createReplyTweetCard } from "./render/reply-card.js?v=post-editor-20261210";
+import { resolveSourceMeta } from "./render/source-meta.js?v=post-editor-20261210";
+import { renderTextWithLinks } from "./render/text.js?v=post-editor-20261210";
 
 export function createRenderer(elements, state, options = {}) {
   // 편집 시트가 가리키는 글: "main", 이전 글의 stateIndex, 또는 null.
   let editingTarget = null;
   let openReplyIndex = null;
+  const mainCard = elements.captureArea.querySelector(".tweet-card");
+  const mainCommunityEditor = createCommunityMediaEditor(
+    elements.communityMediaTemplate,
+    state,
+    notifyStateChange,
+    () => options.onCopyPostHtml("main"),
+    () => options.onPreviewPostHtml("main"),
+  );
+  elements.mainCommunityMedia.appendChild(mainCommunityEditor.container);
+  const quoteTemplate = elements.previewQuote.cloneNode(true);
+  quoteTemplate.removeAttribute("id");
+  quoteTemplate
+    .querySelectorAll("[id]")
+    .forEach((node) => node.removeAttribute("id"));
 
   function normalizeThreadLayout(value) {
     return value === "merged" ? "merged" : "separate";
@@ -85,19 +101,27 @@ export function createRenderer(elements, state, options = {}) {
     }
   }
 
-  function getReplyParentsInDisplayOrder() {
-    if (!Array.isArray(state.replyParents) || !state.replyParents.length) {
-      return [];
+  function createMoveControls(target, position, count) {
+    const controls = document.createElement("div");
+    controls.className = "post-move-controls";
+    for (const [direction, label, icon] of [
+      [-1, "위로", "↑"],
+      [1, "아래로", "↓"],
+    ]) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-ghost btn-small";
+      button.textContent = icon;
+      button.dataset.movePost = String(direction);
+      button.setAttribute("aria-label", `${position + 1}번째 글 ${label} 이동`);
+      button.disabled =
+        position + direction < 0 || position + direction >= count;
+      button.addEventListener("click", () =>
+        options.onMovePost(target, direction),
+      );
+      controls.appendChild(button);
     }
-
-    const ordered = [];
-    for (let index = state.replyParents.length - 1; index >= 0; index -= 1) {
-      ordered.push({
-        item: state.replyParents[index],
-        stateIndex: index,
-      });
-    }
-    return ordered;
+    return controls;
   }
 
   function renderReplyEditors() {
@@ -105,16 +129,17 @@ export function createRenderer(elements, state, options = {}) {
       return;
     }
 
-    const orderedReplies = getReplyParentsInDisplayOrder();
+    const orderedPosts = getOrderedPosts(state);
     elements.replyEditorList.innerHTML = "";
 
-    if (!orderedReplies.length) {
+    if (orderedPosts.length === 1) {
       elements.replyEditorList.classList.add("hidden");
       return;
     }
 
-    orderedReplies.forEach(({ item, stateIndex }, orderIndex) => {
+    orderedPosts.forEach(({ item, target: stateIndex }, orderIndex) => {
       const isOpen = openReplyIndex === stateIndex;
+      const isMain = stateIndex === "main";
       const editorItem = document.createElement("section");
       editorItem.className = "reply-editor-item thread-editor-card";
       editorItem.classList.toggle("is-open", isOpen);
@@ -131,7 +156,10 @@ export function createRenderer(elements, state, options = {}) {
       const toggle = document.createElement("button");
       toggle.type = "button";
       toggle.className = "reply-editor-toggle";
-      toggle.setAttribute("aria-expanded", String(isOpen));
+      if (!isMain && !item.pendingUrl) {
+        toggle.setAttribute("aria-expanded", String(isOpen));
+      }
+      toggle.disabled = Boolean(item.pendingUrl);
       const title = document.createElement("span");
       title.className = "reply-editor-title";
       const snippet = document.createElement("span");
@@ -139,6 +167,10 @@ export function createRenderer(elements, state, options = {}) {
       toggle.appendChild(title);
       toggle.appendChild(snippet);
       toggle.addEventListener("click", () => {
+        if (isMain) {
+          options.onEditMainPost();
+          return;
+        }
         openReplyIndex = isOpen ? null : stateIndex;
         editingTarget = openReplyIndex;
         renderReplyEditors();
@@ -152,10 +184,14 @@ export function createRenderer(elements, state, options = {}) {
         const authorName = String(currentItem.authorName || "").trim();
         const authorHandle = normalizeHandle(currentItem.authorHandle, "");
         title.textContent = toDisplayText(
-          [authorName, authorHandle].filter(Boolean).join(" ") ||
-            `이전 글 ${orderIndex + 1}`,
+          (item.pendingUrl
+            ? "불러오기 실패"
+            : [authorName, authorHandle].filter(Boolean).join(" ")) ||
+            `글 ${orderIndex + 1}`,
         );
-        const firstLine = String(currentItem.text || "")
+        const firstLine = String(
+          item.pendingUrl || (isMain ? item.tweetText : currentItem.text) || "",
+        )
           .split("\n")
           .find((line) => line.trim());
         snippet.textContent = toDisplayText(
@@ -185,7 +221,12 @@ export function createRenderer(elements, state, options = {}) {
 
       header.appendChild(sequence);
       header.appendChild(toggle);
-      header.appendChild(visibilityRow);
+      if (!isMain && !item.pendingUrl) {
+        header.appendChild(visibilityRow);
+      }
+      header.appendChild(
+        createMoveControls(stateIndex, orderIndex, orderedPosts.length),
+      );
       editorItem.appendChild(header);
 
       // 접힌 글은 한 줄 요약만 그린다. 스레드가 길어도 화면이 늘어나지 않는다.
@@ -384,11 +425,11 @@ export function createRenderer(elements, state, options = {}) {
           const loaded = await Promise.all(
             files.map((file) => readImageFileAsDataUrl(file)),
           );
-          if (!state.replyParents[stateIndex]) {
+          if (!state.replyParents.includes(item)) {
             return;
           }
-          state.replyParents[stateIndex].dataUrls = normalizeMediaItems([
-            ...currentItems,
+          item.dataUrls = normalizeMediaItems([
+            ...normalizeMediaItems(item.dataUrls),
             ...loaded.filter(Boolean),
           ]);
           renderPreview();
@@ -484,6 +525,15 @@ export function createRenderer(elements, state, options = {}) {
         mediaSelector.classList.add("reply-inline-media");
         editorItem.appendChild(mediaSelector);
       }
+
+      const communityEditor = createCommunityMediaEditor(
+        elements.communityMediaTemplate,
+        item,
+        notifyStateChange,
+        () => options.onCopyPostHtml(stateIndex),
+        () => options.onPreviewPostHtml(stateIndex),
+      );
+      editorItem.appendChild(communityEditor.container);
 
       if (typeof options.onSaveCard === "function") {
         const saveOne = document.createElement("button");
@@ -623,8 +673,14 @@ export function createRenderer(elements, state, options = {}) {
       ? `이미지 ${mediaCount}`
       : "이미지";
     elements.editorReplyTab.textContent = hasReplyThread
-      ? `이전 글 ${state.replyParents.length}`
-      : "이전 글";
+      ? `글 목록 ${1 + state.replyParents.filter((item) => !item.pendingUrl).length}`
+      : "글 목록";
+    elements.threadEditorTitle.textContent = state.multiPost
+      ? "글 목록과 순서"
+      : "대화의 이전 글";
+    elements.threadVisibilityLabel.textContent = state.multiPost
+      ? "추가 글 표시"
+      : "답글 표시";
     elements.editorReplyTab.disabled = !hasReplyThread;
 
     elements.authorName.value = toDisplayText(state.authorName);
@@ -637,19 +693,7 @@ export function createRenderer(elements, state, options = {}) {
     elements.likeCount.value = state.likeCount;
     elements.bookmarkCount.value = state.bookmarkCount;
     elements.mediaLayout.value = state.mediaLayout;
-    if (elements.communityMediaHtml) {
-      elements.communityMediaHtml.value = String(
-        state.communityMediaHtml || "",
-      );
-    }
-    if (elements.downloadVideoBtn) {
-      const videoCount = Array.isArray(state.videoUrls)
-        ? state.videoUrls.length
-        : 0;
-      elements.downloadVideoBtn.classList.toggle("hidden", videoCount === 0);
-      elements.downloadVideoBtn.textContent =
-        videoCount > 1 ? `영상 저장 (${videoCount})` : "영상 저장";
-    }
+    mainCommunityEditor.refresh();
     if (elements.threadLayout) {
       elements.threadLayout.value = normalizeThreadLayout(state.threadLayout);
     }
@@ -707,110 +751,83 @@ export function createRenderer(elements, state, options = {}) {
   }
 
   function renderReplyList() {
-    if (!elements.previewReplyList) {
-      return;
-    }
-
-    const showReply = Boolean(state.showReply);
-    const showReplyMedia = Boolean(state.showReplyMedia);
-    const replyItems = getReplyParentsInDisplayOrder();
-
+    mainCard.querySelector(".merged-thread-summary")?.remove();
     const merged = normalizeThreadLayout(state.threadLayout) === "merged";
     let previousHandle = null;
-    let firstRenderedItem = null;
-
-    elements.previewReplyList.innerHTML = "";
-    if (showReply && replyItems.length) {
-      replyItems.forEach(({ item, stateIndex }) => {
-        if (item && item.visible === false) {
-          return;
+    const cards = [];
+    for (const { item, target } of getOrderedPosts(state)) {
+      let card = mainCard;
+      if (target !== "main") {
+        if (!state.showReply || item.visible === false || item.pendingUrl) {
+          continue;
         }
-
-        const text = String((item && item.text) || "")
-          .replace(/\r\n/g, "\n")
-          .trim();
-        const translation = String((item && item.translationText) || "")
-          .replace(/\r\n/g, "\n")
-          .trim();
-        const media = getVisibleMediaSrcs(item && item.dataUrls);
-        const hasMedia = showReplyMedia && media.length > 0;
-        if (!text && !translation && !hasMedia) {
-          return;
+        const hasMedia =
+          state.showReplyMedia && getVisibleMediaSrcs(item.dataUrls).length;
+        if (
+          !item.linkedPost &&
+          !item.text?.trim() &&
+          !item.translationText?.trim() &&
+          !hasMedia
+        ) {
+          continue;
         }
-
-        const card = createReplyTweetCard(item, {
-          showReplyMedia,
+        card = createReplyTweetCard(item, {
+          showReplyMedia: state.showReplyMedia,
           mediaLayout: normalizeMediaLayout(item.mediaLayout),
         });
-        const currentHandle = handleKey(item.authorHandle);
-        card.dataset.replyIndex = String(stateIndex);
-        card.classList.toggle("is-editing", editingTarget === stateIndex);
-        // 합치기 모드에서는 같은 작성자가 이어 쓴 글의 머리말을 숨긴다.
-        card.classList.toggle(
-          "is-merge-continuation",
-          merged && previousHandle !== null && previousHandle === currentHandle,
-        );
-        previousHandle = currentHandle;
-        if (!firstRenderedItem) {
-          firstRenderedItem = item;
+        card.dataset.replyIndex = String(target);
+        if (item.quote) {
+          const quote = quoteTemplate.cloneNode(true);
+          renderQuote(quote, {
+            ...item.quote,
+            showQuote: true,
+            showQuoteMedia: true,
+          });
+          card.querySelector(".tweet-media").after(quote);
         }
-        elements.previewReplyList.appendChild(card);
-      });
-    }
-
-    const mainCard = getMainCard();
-    if (mainCard) {
-      mainCard.classList.toggle("is-editing", editingTarget === "main");
-      mainCard.classList.toggle(
-        "is-merge-continuation",
-        merged &&
-          previousHandle !== null &&
-          previousHandle === handleKey(state.authorHandle),
-      );
-    }
-    elements.captureArea.dataset.threadLayout =
-      merged && elements.previewReplyList.childElementCount
-        ? "merged"
-        : "separate";
-
-    // 합친 카드는 스레드 전체를 대표하므로, 맨 아래(마지막) 글이 아니라
-    // 스레드 첫 글의 반응 수와 날짜를 보여 준다.
-    if (merged && firstRenderedItem) {
-      const pick = (value) => String(value || "").trim() || "0";
-      elements.previewReplyCount.textContent = pick(
-        firstRenderedItem.replyCount,
-      );
-      elements.previewRetweetCount.textContent = pick(
-        firstRenderedItem.retweetCount,
-      );
-      elements.previewLikeCount.textContent = pick(firstRenderedItem.likeCount);
-      elements.previewBookmarkCount.textContent = pick(
-        firstRenderedItem.bookmarkCount,
-      );
-      const firstDate = String(firstRenderedItem.tweetDate || "").trim();
-      if (firstDate) {
-        elements.previewDate.textContent = firstDate;
       }
+      const currentHandle = handleKey(item.authorHandle);
+      card.classList.toggle("is-editing", editingTarget === target);
+      card.classList.toggle(
+        "is-merge-continuation",
+        merged && Boolean(currentHandle) && previousHandle === currentHandle,
+      );
+      previousHandle = currentHandle;
+      cards.push(card);
     }
-
-    elements.previewReplyList.classList.toggle(
-      "hidden",
-      !elements.previewReplyList.childElementCount,
-    );
+    const showSummary = merged && cards.length > 1;
+    elements.captureArea.dataset.threadLayout = showSummary
+      ? "merged"
+      : "separate";
+    if (showSummary) {
+      const summary = document.createElement("div");
+      summary.className = "merged-thread-summary";
+      const first = cards[0];
+      const last = cards.at(-1);
+      const actions = first.querySelector(".tweet-actions").cloneNode(true);
+      const footer = first.querySelector(".tweet-foot").cloneNode(true);
+      footer.querySelector(".tweet-original-url")?.remove();
+      const lastUrl = last.querySelector(".tweet-original-url");
+      if (lastUrl) {
+        footer.appendChild(lastUrl.cloneNode(true));
+      }
+      summary.append(actions, footer);
+      summary
+        .querySelectorAll("[id]")
+        .forEach((node) => node.removeAttribute("id"));
+      last.appendChild(summary);
+    }
+    elements.previewReplyList.replaceChildren(...cards);
+    elements.previewReplyList.classList.remove("hidden");
   }
 
   function getMainCard() {
-    return elements.captureArea.querySelector(":scope > .tweet-card");
+    return mainCard;
   }
 
   // 저장 대상이 되는 카드 목록(화면에 보이는 순서).
   function getCaptureCards() {
-    const cards = Array.from(elements.previewReplyList.children);
-    const mainCard = getMainCard();
-    if (mainCard) {
-      cards.push(mainCard);
-    }
-    return cards;
+    return Array.from(elements.previewReplyList.children);
   }
 
   // 미리보기에 보이는 글의 본문을 위에서부터 순서대로 이어 붙인다.
@@ -819,26 +836,23 @@ export function createRenderer(elements, state, options = {}) {
       toDisplayText(
         stripLeadingReplyMentions(String(value || "").replace(/\r\n/g, "\n")),
       ).trim();
-    const hasReplies =
-      Array.isArray(state.replyParents) && state.replyParents.length > 0;
-    const parts = [];
-
-    if (state.showReply) {
-      getReplyParentsInDisplayOrder().forEach(({ item }) => {
-        if (item && item.visible !== false) {
-          parts.push(normalize(item.text));
-        }
-      });
-    }
-    parts.push(
-      hasReplies
-        ? normalize(state.tweetText)
-        : toDisplayText(
-            String(state.tweetText || "").replace(/\r\n/g, "\n"),
-          ).trim(),
-    );
-
-    return parts.filter(Boolean).join("\n\n");
+    return getOrderedPosts(state)
+      .filter(
+        ({ item, target }) =>
+          target === "main" ||
+          (state.showReply && item.visible !== false && !item.pendingUrl),
+      )
+      .map(({ item, target }) => {
+        const isMain = target === "main";
+        const text = isMain ? state.tweetText : item.text;
+        const stripMentions = isMain
+          ? state.replyParents.some((post) => !post.pendingUrl) &&
+            !state.multiPost
+          : !item.linkedPost;
+        return stripMentions ? normalize(text) : toDisplayText(text).trim();
+      })
+      .filter(Boolean)
+      .join("\n\n");
   }
 
   function setEditingTarget(target) {
@@ -862,29 +876,23 @@ export function createRenderer(elements, state, options = {}) {
         );
   }
 
-  function renderQuote() {
-    if (
-      !elements.previewQuote ||
-      !elements.previewQuoteAvatar ||
-      !elements.previewQuoteName ||
-      !elements.previewQuoteHandle ||
-      !elements.previewQuoteText ||
-      !elements.previewQuoteMedia
-    ) {
-      return;
-    }
-
-    const quoteName = state.quoteAuthorName.trim();
-    const quoteHandle = normalizeHandle(state.quoteAuthorHandle, "");
+  function renderQuote(quote, post) {
+    const avatar = quote.querySelector(".quote-avatar");
+    const name = quote.querySelector(".quote-name");
+    const handle = quote.querySelector(".quote-handle");
+    const text = quote.querySelector(".quote-text");
+    const media = quote.querySelector(".quote-media");
+    const quoteName = String(post.quoteAuthorName || "").trim();
+    const quoteHandle = normalizeHandle(post.quoteAuthorHandle, "");
     const quoteAuthorProfileImageSrc = String(
-      state.quoteAuthorProfileImageSrc || "",
+      post.quoteAuthorProfileImageSrc || "",
     ).trim();
-    const quoteText = String(state.quoteText || "")
+    const quoteText = String(post.quoteText || "")
       .replace(/\r\n/g, "\n")
       .trim();
-    const quoteMedia = getVisibleMediaSrcs(state.quoteDataUrls);
-    const showQuote = Boolean(state.showQuote);
-    const showQuoteMedia = Boolean(state.showQuoteMedia);
+    const quoteMedia = getVisibleMediaSrcs(post.quoteDataUrls);
+    const showQuote = Boolean(post.showQuote);
+    const showQuoteMedia = Boolean(post.showQuoteMedia);
     const hasQuoteText = Boolean(quoteName || quoteHandle || quoteText);
     const hasQuoteMedia = Boolean(quoteMedia.length);
     const quoteVisible =
@@ -893,57 +901,45 @@ export function createRenderer(elements, state, options = {}) {
         quoteAuthorProfileImageSrc ||
         (showQuoteMedia && hasQuoteMedia));
 
-    elements.previewQuoteMedia.innerHTML = "";
+    media.innerHTML = "";
     if (showQuoteMedia && quoteMedia.length) {
       populateTweetMedia(
-        elements.previewQuoteMedia,
+        media,
         quoteMedia,
         "인용 트윗 이미지",
-        state.quoteMediaLayout,
+        post.quoteMediaLayout,
       );
-      Array.from(elements.previewQuoteMedia.querySelectorAll("img")).forEach(
-        (image) => {
-          image.className = "quote-image";
-        },
-      );
+      media.querySelectorAll("img").forEach((image) => {
+        image.className = "quote-image";
+      });
     } else {
-      elements.previewQuoteMedia.classList.add("hidden");
-      elements.previewQuoteMedia.removeAttribute("data-count");
+      media.classList.add("hidden");
+      media.removeAttribute("data-count");
     }
 
     if (quoteVisible) {
       if (quoteAuthorProfileImageSrc) {
-        elements.previewQuoteAvatar.crossOrigin = "anonymous";
-        elements.previewQuoteAvatar.referrerPolicy = "no-referrer";
-        applyImageSource(
-          elements.previewQuoteAvatar,
-          quoteAuthorProfileImageSrc,
-        );
-        elements.previewQuoteAvatar.classList.remove("hidden");
+        avatar.crossOrigin = "anonymous";
+        avatar.referrerPolicy = "no-referrer";
+        applyImageSource(avatar, quoteAuthorProfileImageSrc);
+        avatar.classList.remove("hidden");
       } else {
-        elements.previewQuoteAvatar.removeAttribute("src");
-        elements.previewQuoteAvatar.classList.add("hidden");
+        avatar.removeAttribute("src");
+        avatar.classList.add("hidden");
       }
-      elements.previewQuoteName.textContent = toDisplayText(
-        quoteName || "원문",
-      );
-      elements.previewQuoteHandle.textContent = toDisplayText(
-        quoteHandle || "",
-      );
-      renderTextWithLinks(
-        elements.previewQuoteText,
-        formatQuoteText(quoteText, state.quoteTextMode),
-      );
-      elements.previewQuote.classList.remove("hidden");
+      name.textContent = toDisplayText(quoteName || "원문");
+      handle.textContent = toDisplayText(quoteHandle || "");
+      renderTextWithLinks(text, formatQuoteText(quoteText, post.quoteTextMode));
+      quote.classList.remove("hidden");
       return;
     }
 
-    elements.previewQuoteAvatar.removeAttribute("src");
-    elements.previewQuoteAvatar.classList.add("hidden");
-    elements.previewQuoteName.textContent = "";
-    elements.previewQuoteHandle.textContent = "";
-    elements.previewQuoteText.textContent = "";
-    elements.previewQuote.classList.add("hidden");
+    avatar.removeAttribute("src");
+    avatar.classList.add("hidden");
+    name.textContent = "";
+    handle.textContent = "";
+    text.textContent = "";
+    quote.classList.add("hidden");
   }
 
   function renderPreview() {
@@ -989,7 +985,9 @@ export function createRenderer(elements, state, options = {}) {
       state.tweetDate.trim() || currentDateTimeLabel();
     const rawText = String(state.tweetText || "").replace(/\r\n/g, "\n");
     const displayText =
-      Array.isArray(state.replyParents) && state.replyParents.length
+      !state.multiPost &&
+      Array.isArray(state.replyParents) &&
+      state.replyParents.some((item) => !item.pendingUrl)
         ? stripLeadingReplyMentions(rawText)
         : rawText;
     renderTextWithLinks(
@@ -1032,14 +1030,13 @@ export function createRenderer(elements, state, options = {}) {
       elements.previewAvatarInitial.classList.remove("hidden");
     }
 
-    renderReplyList();
     populateTweetMedia(
       elements.previewMedia,
       state.imageDataUrls,
       "트윗 첨부 이미지",
       state.mediaLayout,
     );
-    renderQuote();
+    renderQuote(elements.previewQuote, state);
 
     const { sourceHost } = resolveSourceMeta(state.sourceUrl);
     elements.previewSource.textContent = sourceHost;
@@ -1052,11 +1049,14 @@ export function createRenderer(elements, state, options = {}) {
       elements.previewOriginalUrl.textContent = "";
       elements.previewOriginalUrl.classList.add("hidden");
     }
+    renderReplyList();
   }
 
   return {
     applyStateToInputs,
     getCaptureCards,
+    getMainCard,
+    getEditingTarget: () => editingTarget,
     getOpenReplyEditor,
     getThreadText,
     renderPreview,

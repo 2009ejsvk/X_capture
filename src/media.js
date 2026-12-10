@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./services/http.js?v=html-export-20261209";
+import { fetchWithTimeout } from "./services/http.js?v=post-editor-20261210";
 
 const imageSourceCache = new Map();
 const displayToRemoteUrl = new Map();

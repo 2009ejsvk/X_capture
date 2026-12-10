@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=html-export-20261209";
+import { normalizeMediaItems } from "../media.js?v=post-editor-20261210";
 
 export function createMediaSelector(
   titleText,

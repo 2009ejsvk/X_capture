@@ -10,6 +10,7 @@ import {
   createInitialState,
   createReplyParentState,
 } from "../src/domain/tweet-model.js";
+import { getOrderedPosts, movePost } from "../src/domain/post-order.js";
 
 test("escapeHtml escapes special HTML characters", () => {
   assert.equal(
@@ -150,7 +151,7 @@ test("buildTweetHtmlExport omits local data URLs and reports count", () => {
   assert.match(result.html, /https:\/\/pbs\.twimg\.com\/media\/remote\.jpg/);
 });
 
-test("parseCommunityMediaTags parses Ruliweb video and image HTML snippets", () => {
+test("parseCommunityMediaTags takes the first uploaded media in Ruliweb HTML", () => {
   const ruliwebSnippet = `
     <p style="text-align: center;"><video autoplay="" muted="" controls="" playsinline="" webkit-playsinline="" preload="metadata" src="https://i1.ruliweb.com/ori/26/12/09/1a258e4df095a0975.mp4" style="max-width:100%;"></video></p>
     <p style="text-align: center;"><img src="https://i1.ruliweb.com/ori/26/12/09/sample.png" /></p>
@@ -163,10 +164,6 @@ test("parseCommunityMediaTags parses Ruliweb video and image HTML snippets", () 
       type: "video",
       src: "https://i1.ruliweb.com/ori/26/12/09/1a258e4df095a0975.mp4",
     },
-    {
-      type: "image",
-      src: "https://i1.ruliweb.com/ori/26/12/09/sample.png",
-    },
   ]);
 
   const result = buildTweetHtmlExport({
@@ -177,15 +174,108 @@ test("parseCommunityMediaTags parses Ruliweb video and image HTML snippets", () 
     communityMediaHtml: ruliwebSnippet,
   });
 
-  assert.equal(result.communityMediaCount, 2);
+  assert.equal(result.communityMediaCount, 1);
   assert.match(
     result.html,
     /<video[^>]*src="https:\/\/i1\.ruliweb\.com\/ori\/26\/12\/09\/1a258e4df095a0975\.mp4"/,
   );
-  assert.match(
-    result.html,
-    /<img src="https:\/\/i1\.ruliweb\.com\/ori\/26\/12\/09\/sample\.png"/,
-  );
+  assert.doesNotMatch(result.html, /sample\.png/);
   // 커뮤니티 업로드 미디어가 지정되면 기존 기본 썸네일과 중복되지 않는다.
   assert.doesNotMatch(result.html, /thumb-only\.jpg/);
+});
+
+test("community media extraction follows document order and recognizes video sources", () => {
+  assert.deepEqual(
+    parseCommunityMediaTags(`
+      <!-- <img src="https://example.com/comment.jpg"> -->
+      <div title='<img src="https://example.com/attribute.jpg">'>
+      <picture><source src="https://example.com/picture.jpg"></picture>
+      <video poster="https://example.com/poster.jpg">
+        <source src="//example.com/clip.mp4?a=1&amp;b=2">
+        <source src="https://example.com/clip.webm">
+      </video><img src="https://example.com/last.jpg">
+    `),
+    [{ type: "video", src: "https://example.com/clip.mp4?a=1&b=2" }],
+  );
+  assert.deepEqual(
+    parseCommunityMediaTags(
+      '<a href="https://example.com/link"><img data-src="https://example.com/lazy.jpg" src="https://example.com/first.jpg"></a><video src="https://example.com/clip.mp4"></video>',
+    ),
+    [{ type: "image", src: "https://example.com/first.jpg" }],
+  );
+  assert.deepEqual(
+    parseCommunityMediaTags('<a href="https://example.com/link">링크</a>'),
+    [],
+  );
+  assert.deepEqual(parseCommunityMediaTags("https://example.com/clip.mp4"), [
+    { type: "video", src: "https://example.com/clip.mp4" },
+  ]);
+});
+
+test("whole and individual HTML exports use the media of the corresponding post", () => {
+  const state = {
+    ...createInitialState(),
+    threadLayout: "merged",
+    multiPost: true,
+    tweetText: "@main 마지막 글",
+    communityMediaHtml: '<video src="https://example.com/main.mp4"></video>',
+    replyParents: [
+      {
+        ...createReplyParentState({
+          linkedPost: true,
+          text: "@someone 첫 글",
+          communityMediaHtml: '<img src="https://example.com/first.png">',
+          dataUrls: ["https://example.com/replaced.jpg"],
+        }),
+        linkedPost: true,
+        quote: { quoteText: "첫 글의 인용" },
+      },
+    ],
+  };
+  const result = buildTweetHtmlExport(state);
+  assert.equal(result.communityMediaCount, 2);
+  assert.match(
+    result.html,
+    /@someone 첫 글[\s\S]*first\.png[\s\S]*첫 글의 인용[\s\S]*@main 마지막 글[\s\S]*main\.mp4/,
+  );
+  assert.doesNotMatch(result.html, /replaced\.jpg/);
+  const first = buildTweetHtmlExport(state, 0);
+  assert.equal(first.communityMediaCount, 1);
+  assert.match(first.html, /first\.png/);
+  assert.doesNotMatch(first.html, /main\.mp4/);
+  const main = buildTweetHtmlExport(state, "main");
+  assert.equal(main.communityMediaCount, 1);
+  assert.match(main.html, /main\.mp4/);
+  assert.doesNotMatch(main.html, /first\.png/);
+});
+
+test("reordering keeps edits with the main and linked posts and skips pending links", () => {
+  const state = {
+    ...createInitialState(),
+    tweetText: "Primary body",
+    communityMediaHtml: '<img src="https://example.com/main.png">',
+    replyParents: [
+      { pendingUrl: "https://x.com/pending/status/1234567" },
+      {
+        linkedPost: true,
+        text: "Linked body",
+        communityMediaHtml:
+          '<video src="https://example.com/linked.mp4"></video>',
+      },
+    ],
+  };
+  assert.deepEqual(
+    getOrderedPosts(state).map(({ target }) => target),
+    [1, 0, "main"],
+  );
+  assert.equal(movePost(state, "main", -1), "main");
+  assert.equal(movePost(state, "main", -1), "main");
+  assert.equal(movePost(state, "main", -1), null);
+  const result = buildTweetHtmlExport(state);
+  assert.match(
+    result.html,
+    /Primary body[\s\S]*main\.png[\s\S]*Linked body[\s\S]*linked\.mp4/,
+  );
+  assert.doesNotMatch(result.html, /1234567/);
+  assert.equal(result.communityMediaCount, 2);
 });

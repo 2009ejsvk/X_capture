@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./http.js?v=html-export-20261209";
+import { fetchWithTimeout } from "./http.js?v=post-editor-20261210";
 
 export function parseOembedHtml(html) {
   const parser = new DOMParser();
