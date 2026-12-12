@@ -1,32 +1,33 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=community-media-order-20261212";
-import { createCaptureFilename } from "./src/capture/filename.js?v=community-media-order-20261212";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=community-media-order-20261212";
-import { planTargetPages } from "./src/capture/pages.js?v=community-media-order-20261212";
+} from "./src/capture.js?v=verified-badge-20261213";
+import { createCaptureFilename } from "./src/capture/filename.js?v=verified-badge-20261213";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=verified-badge-20261213";
+import { planTargetPages } from "./src/capture/pages.js?v=verified-badge-20261213";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=community-media-order-20261212";
-import { getElements } from "./src/app/elements.js?v=community-media-order-20261212";
+} from "./src/app/chips.js?v=verified-badge-20261213";
+import { getElements } from "./src/app/elements.js?v=verified-badge-20261213";
 import {
   getTweetUrls,
   loadTweetBatch,
-} from "./src/app/tweet-loader.js?v=community-media-order-20261212";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=community-media-order-20261212";
+} from "./src/app/tweet-loader.js?v=verified-badge-20261213";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=verified-badge-20261213";
 import {
   createInitialState,
   createPost,
   hasPostEdits,
+  normalizeVerifiedType,
   restorePostDraft,
-} from "./src/domain/tweet-model.js?v=community-media-order-20261212";
+} from "./src/domain/tweet-model.js?v=verified-badge-20261213";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=community-media-order-20261212";
-import { createRenderer } from "./src/render.js?v=community-media-order-20261212";
+} from "./src/media.js?v=verified-badge-20261213";
+import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -243,6 +244,11 @@ import { createRenderer } from "./src/render.js?v=community-media-order-20261212
     }
     if (input === elements.mediaLayout || input === elements.quoteMediaLayout) {
       post[input.id] = normalizeMediaLayout(input.value);
+    } else if (
+      input === elements.authorVerifiedType ||
+      input === elements.quoteAuthorVerifiedType
+    ) {
+      post[input.id] = normalizeVerifiedType(input.value);
     } else if (input === elements.showImagesToggle) {
       post.showImages = input.checked;
     } else if (input === elements.showQuoteToggle) {
@@ -974,6 +980,7 @@ import { createRenderer } from "./src/render.js?v=community-media-order-20261212
 
     elements.authorName.addEventListener("input", syncFromEditors);
     elements.authorHandle.addEventListener("input", syncFromEditors);
+    elements.authorVerifiedType.addEventListener("change", syncFromEditors);
     elements.tweetDate.addEventListener("input", syncFromEditors);
     elements.tweetText.addEventListener("input", syncFromEditors);
     elements.translationText.addEventListener("input", syncFromEditors);
@@ -998,6 +1005,10 @@ import { createRenderer } from "./src/render.js?v=community-media-order-20261212
     elements.quoteMediaLayout.addEventListener("change", syncFromEditors);
     elements.quoteAuthorName.addEventListener("input", syncFromEditors);
     elements.quoteAuthorHandle.addEventListener("input", syncFromEditors);
+    elements.quoteAuthorVerifiedType.addEventListener(
+      "change",
+      syncFromEditors,
+    );
     elements.quoteText.addEventListener("input", syncFromEditors);
     elements.stylePreset.addEventListener("change", syncFromEditors);
     elements.captureFontSize.addEventListener("change", syncFromEditors);
@@ -1204,7 +1215,9 @@ import { createRenderer } from "./src/render.js?v=community-media-order-20261212
 
     enhanceSelectAsChips(elements.batchDelivery);
     enhanceSelectAsChips(elements.threadLayout);
+    enhanceSelectAsChips(elements.authorVerifiedType);
     enhanceSelectAsChips(elements.mediaLayout);
+    enhanceSelectAsChips(elements.quoteAuthorVerifiedType);
     enhanceSelectAsChips(elements.quoteTextMode);
     enhanceSelectAsChips(elements.quoteMediaLayout);
     enhanceSelectAsChips(elements.stylePreset);

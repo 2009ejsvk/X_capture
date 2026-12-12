@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./services/http.js?v=community-media-order-20261212";
+import { fetchWithTimeout } from "./services/http.js?v=verified-badge-20261213";
 
 const imageSourceCache = new Map();
 const displayToRemoteUrl = new Map();

@@ -1,7 +1,7 @@
 import {
   normalizeHandle,
   toDisplayText,
-} from "./utils.js?v=community-media-order-20261212";
+} from "./utils.js?v=verified-badge-20261213";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -11,23 +11,25 @@ import {
   normalizeCaptureOutlineColor,
   normalizeCaptureOutlineWidth,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=community-media-order-20261212";
+} from "./domain/capture-settings.js?v=verified-badge-20261213";
 import {
   getVisibleMediaSrcs,
   normalizeMediaItems,
   syncCommunityMediaToPost,
-} from "./media.js?v=community-media-order-20261212";
+} from "./media.js?v=verified-badge-20261213";
 import {
   formatQuoteText,
   getVisiblePostQuote,
   hasQuoteContent,
-} from "./domain/tweet-model.js?v=community-media-order-20261212";
-import { parseCommunityMediaTags } from "./capture/html-export.js?v=community-media-order-20261212";
-import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=community-media-order-20261212";
-import { createMediaSelector } from "./render/media-selector.js?v=community-media-order-20261212";
-import { populateTweetMedia } from "./render/media.js?v=community-media-order-20261212";
-import { createTweetCard } from "./render/tweet-card.js?v=community-media-order-20261212";
-import { renderTextWithLinks } from "./render/text.js?v=community-media-order-20261212";
+  normalizeVerifiedType,
+} from "./domain/tweet-model.js?v=verified-badge-20261213";
+import { parseCommunityMediaTags } from "./capture/html-export.js?v=verified-badge-20261213";
+import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=verified-badge-20261213";
+import { createMediaSelector } from "./render/media-selector.js?v=verified-badge-20261213";
+import { populateTweetMedia } from "./render/media.js?v=verified-badge-20261213";
+import { createTweetCard } from "./render/tweet-card.js?v=verified-badge-20261213";
+import { renderTextWithLinks } from "./render/text.js?v=verified-badge-20261213";
+import { createVerifiedBadgeElement } from "./render/verified-badge.js?v=verified-badge-20261213";
 
 export function createRenderer(elements, state, options) {
   let selectedPost = null;
@@ -288,6 +290,12 @@ export function createRenderer(elements, state, options) {
     for (const field of ["mediaLayout", "quoteTextMode", "quoteMediaLayout"]) {
       elements[field].value = post[field];
     }
+    elements.authorVerifiedType.value = normalizeVerifiedType(
+      post.authorVerifiedType,
+    );
+    elements.quoteAuthorVerifiedType.value = normalizeVerifiedType(
+      post.quoteAuthorVerifiedType,
+    );
     elements.showImagesToggle.checked = post.showImages !== false;
     elements.showQuoteToggle.checked = post.showQuote !== false;
     elements.showQuoteMediaToggle.checked = post.showQuoteMedia !== false;
@@ -369,7 +377,16 @@ export function createRenderer(elements, state, options) {
       avatar.classList.remove("hidden");
       avatar.addEventListener("error", () => avatar.classList.add("hidden"));
     }
-    quote.querySelector(".quote-name").textContent = author || "원문";
+    const quoteNameNode = quote.querySelector(".quote-name");
+    quoteNameNode.textContent = author || "원문";
+    quote.querySelector(".quote-verified-badge")?.remove();
+    const quoteVerifiedBadge = createVerifiedBadgeElement(
+      post.quoteAuthorVerifiedType,
+      "verified-badge quote-verified-badge",
+    );
+    if (quoteVerifiedBadge) {
+      quoteNameNode.after(quoteVerifiedBadge);
+    }
     quote.querySelector(".quote-handle").textContent = handle;
     renderTextWithLinks(quote.querySelector(".quote-text"), text);
     const mediaNode = quote.querySelector(".quote-media");

@@ -1,22 +1,23 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=community-media-order-20261212";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=verified-badge-20261213";
 import {
   formatQuoteText,
   getVisiblePostQuote,
-} from "../domain/tweet-model.js?v=community-media-order-20261212";
+} from "../domain/tweet-model.js?v=verified-badge-20261213";
 import {
   getVisibleMediaItems,
   isVideoThumbnailUrl,
   normalizeMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=community-media-order-20261212";
-import { resolveSourceMeta } from "../render/source-meta.js?v=community-media-order-20261212";
-import { tokenizeTextLinks } from "../render/text.js?v=community-media-order-20261212";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=community-media-order-20261212";
+} from "../media.js?v=verified-badge-20261213";
+import { resolveSourceMeta } from "../render/source-meta.js?v=verified-badge-20261213";
+import { tokenizeTextLinks } from "../render/text.js?v=verified-badge-20261213";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=verified-badge-20261213";
+import { renderVerifiedBadgeHtml } from "../render/verified-badge.js?v=verified-badge-20261213";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=community-media-order-20261212";
+} from "../utils.js?v=verified-badge-20261213";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
@@ -264,9 +265,13 @@ function renderQuoteHtml(state, tracker) {
       )
     : "";
 
+  const quoteBadgeHtml = renderVerifiedBadgeHtml(
+    state.quoteAuthorVerifiedType,
+    15,
+  );
   const headHtml =
     quoteName || quoteHandle
-      ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avatarHtml}<div style="line-height:1.3;"><b style="font-size:14px;font-weight:700;">${escapeHtml(toDisplayText(quoteName || "인용 글"))}</b>${quoteHandle ? ` <small style="font-size:12px;opacity:0.65;">${escapeHtml(toDisplayText(quoteHandle))}</small>` : ""}</div></div>`
+      ? `<div style="display:flex;align-items:center;gap:8px;margin-bottom:6px;">${avatarHtml}<div style="line-height:1.3;"><b style="font-size:14px;font-weight:700;display:inline-flex;align-items:center;gap:3px;vertical-align:middle;"><span>${escapeHtml(toDisplayText(quoteName || "인용 글"))}</span>${quoteBadgeHtml}</b>${quoteHandle ? ` <small style="font-size:12px;opacity:0.65;vertical-align:middle;">${escapeHtml(toDisplayText(quoteHandle))}</small>` : ""}</div></div>`
       : "";
 
   const mediaHtml = renderMediaHtml(
@@ -422,9 +427,10 @@ function renderPostBlockHtml(post, options = {}) {
     hasSyncedCommunity,
   );
 
+  const badgeHtml = renderVerifiedBadgeHtml(post.authorVerifiedType, 17);
   const headHtml = compactHeader
     ? ""
-    : `<div style="display:flex;align-items:center;gap:11px;margin-bottom:14px;">${renderAvatarHtml(post.avatarSrc, initialSeed, 44, post.avatarRemoteUrl)}<div style="min-width:0;line-height:1.28;"><b style="font-size:16px;font-weight:700;display:block;word-break:break-word;">${escapeHtml(toDisplayText(displayName))}</b>${handle ? `<small style="font-size:13px;opacity:0.65;display:block;word-break:break-word;margin-top:1px;">${escapeHtml(toDisplayText(handle))}</small>` : ""}</div>${renderXLogoHtml()}</div>`;
+    : `<div style="display:flex;align-items:center;gap:11px;margin-bottom:14px;">${renderAvatarHtml(post.avatarSrc, initialSeed, 44, post.avatarRemoteUrl)}<div style="min-width:0;line-height:1.28;"><b style="font-size:16px;font-weight:700;display:inline-flex;align-items:center;gap:4px;max-width:100%;word-break:break-word;vertical-align:top;"><span>${escapeHtml(toDisplayText(displayName))}</span>${badgeHtml}</b>${handle ? `<small style="font-size:13px;opacity:0.65;display:block;word-break:break-word;margin-top:1px;">${escapeHtml(toDisplayText(handle))}</small>` : ""}</div>${renderXLogoHtml()}</div>`;
 
   // 모바일 커뮤니티에서 div font-size가 덮어씌워지는 경우를 대비해 span에 본문 크기를 직접 지정한다.
   const bodyHtml = text

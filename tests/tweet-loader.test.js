@@ -268,6 +268,19 @@ test("loadTweetFromUrl tags video-only thumbnails and preserves mixed photo+vide
       tweet: {
         tweetID: "5555555555",
         user_screen_name: "mixed",
+        author: {
+          name: "Mixed",
+          screen_name: "mixed",
+          verification: { verified: true, type: "individual" },
+        },
+        quote: {
+          author: {
+            name: "Org",
+            screen_name: "org",
+            verification: { verified: true, type: "organization" },
+          },
+          text: "quoted org",
+        },
         text: "mixed media",
         media: {
           all: [
@@ -302,6 +315,7 @@ test("loadTweetFromUrl tags video-only thumbnails and preserves mixed photo+vide
     },
   ]);
   assert.equal(videoOnly.patch.videoInsertIndex, null);
+  assert.equal(videoOnly.patch.authorVerifiedType, "");
 
   const mixed = await loadTweetFromUrl(
     "https://x.com/mixed/status/5555555555",
@@ -314,4 +328,6 @@ test("loadTweetFromUrl tags video-only thumbnails and preserves mixed photo+vide
     { src: "https://pbs.twimg.com/media/two.jpg", visible: true },
   ]);
   assert.equal(mixed.patch.videoInsertIndex, 1);
+  assert.equal(mixed.patch.authorVerifiedType, "blue");
+  assert.equal(mixed.patch.quoteAuthorVerifiedType, "gold");
 });

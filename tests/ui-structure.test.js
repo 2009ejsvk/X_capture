@@ -50,6 +50,8 @@ test("responsive UX controls and editor sections are present", () => {
     "captureTextShadow",
     "postEditorSection",
     "postMetaSection",
+    "authorVerifiedType",
+    "quoteAuthorVerifiedType",
     "mediaEditorSection",
     "postListSection",
     "quoteEditorSection",
@@ -268,6 +270,7 @@ test("media selectors expose per-image remove and reorder actions", () => {
 
   assert.match(html, /data-open-media/);
   assert.match(css, /\.tweet-video-item/);
+  assert.match(css, /\.verified-badge/);
   assert.match(css, /body\.is-capturing \.tweet-video/);
   assert.match(renderer, /syncCommunityMediaToPost/);
 
@@ -310,7 +313,7 @@ test("every local module import shares one cache-busting token", () => {
   assert.equal(tokens.size, 1, `mixed tokens: ${[...tokens].join(", ")}`);
 
   const [token] = [...tokens];
-  assert.equal(token, "community-media-order-20261212");
+  assert.equal(token, "verified-badge-20261213");
   assert.ok(html.includes(`src="./app.js?v=${token}"`));
   assert.ok(html.includes(`href="./styles.css?v=${token}"`));
 });

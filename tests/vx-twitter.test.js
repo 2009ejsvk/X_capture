@@ -615,3 +615,102 @@ test("fetchTweetFromVx marks video-only fallback thumbnails with videoThumbnailO
   assert.equal(result.videoThumbnailOnly, true);
   assert.equal(result.videoInsertIndex, null);
 });
+
+test("fetchTweetFromVx detects blue, gold, gray, quote, and backfilled verification badges", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    const url = String(resource);
+    if (url.includes("1001")) {
+      return jsonResponse({
+        tweet: {
+          id: "1001",
+          author: {
+            name: "Blue User",
+            screen_name: "blue",
+            verification: { verified: true, type: "individual" },
+          },
+          text: "blue post",
+          quote: {
+            author: {
+              name: "Org",
+              screen_name: "org",
+              verification: { verified: true, type: "organization" },
+            },
+            text: "quoted org",
+          },
+        },
+      });
+    }
+    if (url.includes("1002")) {
+      return jsonResponse({
+        tweet: {
+          id: "1002",
+          author: {
+            name: "Gov",
+            screen_name: "gov",
+            verification: { verified: true, type: "government" },
+          },
+          text: "gov post",
+        },
+      });
+    }
+    if (url.includes("1003")) {
+      return jsonResponse({
+        tweet: {
+          id: "1003",
+          author: {
+            name: "Unverified",
+            screen_name: "plain",
+            verification: { verified: false, type: null },
+          },
+          text: "plain post",
+        },
+      });
+    }
+    // 1004: vxtwitter is richer on media, fxtwitter carries author verification -> backfill keeps badge
+    if (url.includes("1004") && url.includes("api.fxtwitter.com")) {
+      return jsonResponse({
+        tweet: {
+          id: "1004",
+          author: {
+            name: "FxVerified",
+            screen_name: "fxv",
+            verification: { verified: true, type: "individual" },
+          },
+          text: "backfill test",
+        },
+      });
+    }
+    if (url.includes("1004") && url.includes("api.vxtwitter.com")) {
+      const photo = "https://pbs.twimg.com/media/BACKFILL.jpg";
+      return jsonResponse({
+        tweet: {
+          tweetID: "1004",
+          user_name: "FxVerified",
+          user_screen_name: "fxv",
+          text: "backfill test",
+          mediaURLs: [photo],
+          media_extended: [{ type: "image", url: photo }],
+        },
+      });
+    }
+    return jsonResponse({}, 404);
+  };
+
+  const blue = await fetchTweetFromVx("1001", { timeoutMs: 0 });
+  assert.equal(blue.authorVerifiedType, "blue");
+  assert.equal(blue.quote.authorVerifiedType, "gold");
+
+  const gov = await fetchTweetFromVx("1002", { timeoutMs: 0 });
+  assert.equal(gov.authorVerifiedType, "gray");
+
+  const plain = await fetchTweetFromVx("1003", { timeoutMs: 0 });
+  assert.equal(plain.authorVerifiedType, "");
+
+  const backfilled = await fetchTweetFromVx("1004", { timeoutMs: 0 });
+  assert.equal(backfilled.authorVerifiedType, "blue");
+});

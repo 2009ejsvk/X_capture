@@ -2,17 +2,33 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=community-media-order-20261212";
+} from "../utils.js?v=verified-badge-20261213";
 import {
   DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=community-media-order-20261212";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=community-media-order-20261212";
+} from "../media.js?v=verified-badge-20261213";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=verified-badge-20261213";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
 export const EMPTY_POST_TEXT = "캡처할 트윗 본문이 여기에 표시됩니다.";
+
+export function normalizeVerifiedType(value) {
+  const type = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (["blue", "individual", "legacy", "verified"].includes(type)) {
+    return "blue";
+  }
+  if (["gold", "organization", "business"].includes(type)) {
+    return "gold";
+  }
+  if (["gray", "grey", "government"].includes(type)) {
+    return "gray";
+  }
+  return "";
+}
 
 export function createPost(values = {}) {
   return {
@@ -21,9 +37,11 @@ export function createPost(values = {}) {
     inputUrl: "",
     authorName: "X User",
     authorHandle: "@x",
+    authorVerifiedType: "",
     dateEdited: false,
     quoteAuthorName: "",
     quoteAuthorHandle: "",
+    quoteAuthorVerifiedType: "",
     quoteAuthorProfileImageSrc: "",
     quoteAuthorProfileImageRemoteUrl: "",
     quoteText: "",
@@ -69,6 +87,7 @@ export function createReplyParentState(meta = {}) {
     visible: meta.visible !== false,
     authorName: String(meta.authorName || "").trim(),
     authorHandle: normalizeHandle(meta.authorHandle, ""),
+    authorVerifiedType: normalizeVerifiedType(meta.authorVerifiedType),
     tweetText: (meta.linkedPost
       ? text
       : stripLeadingReplyMentions(text)

@@ -7,13 +7,16 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=community-media-order-20261212";
-import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=community-media-order-20261212";
+} from "../utils.js?v=verified-badge-20261213";
+import {
+  MAX_REPLY_PARENTS,
+  normalizeVerifiedType,
+} from "../domain/tweet-model.js?v=verified-badge-20261213";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=community-media-order-20261212";
-import { fetchWithTimeout } from "./http.js?v=community-media-order-20261212";
+} from "../media.js?v=verified-badge-20261213";
+import { fetchWithTimeout } from "./http.js?v=verified-badge-20261213";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {
@@ -166,6 +169,62 @@ function pickVxProfileImage(payload) {
     payload && payload.author && payload.author.avatar_url,
   ]);
   return imageUrl ? imageUrl.replace("_normal", "_400x400") : "";
+}
+
+function pickVxVerifiedType(payload) {
+  if (!payload || typeof payload !== "object") {
+    return "";
+  }
+
+  const author =
+    (payload.author && typeof payload.author === "object" && payload.author) ||
+    (payload.user && typeof payload.user === "object" && payload.user) ||
+    null;
+
+  const verification =
+    (author && author.verification && typeof author.verification === "object"
+      ? author.verification
+      : null) ||
+    (payload.verification && typeof payload.verification === "object"
+      ? payload.verification
+      : null);
+  if (verification) {
+    if (verification.verified === false) {
+      return "";
+    }
+    const normalized = normalizeVerifiedType(verification.type);
+    if (normalized) {
+      return normalized;
+    }
+    if (verification.verified === true) {
+      return "blue";
+    }
+  }
+
+  const explicitType = pickFirstNonEmpty([
+    author && author.verified_type,
+    author && author.verifiedType,
+    payload.verified_type,
+    payload.verifiedType,
+    payload.user_verified_type,
+  ]);
+  const normalizedExplicit = normalizeVerifiedType(explicitType);
+  if (normalizedExplicit) {
+    return normalizedExplicit;
+  }
+
+  const verifiedFlag = [
+    author && author.is_blue_verified,
+    author && author.isBlueVerified,
+    author && author.verified,
+    author && author.is_verified,
+    payload.is_blue_verified,
+    payload.isBlueVerified,
+    payload.user_verified,
+    payload.verified,
+  ].some((flag) => flag === true);
+
+  return verifiedFlag ? "blue" : "";
 }
 
 function pickVxArticleTitle(payload) {
@@ -706,6 +765,14 @@ function backfillEngagementCounts(best, others) {
       merged[variants[0]] = donorValue;
     }
   }
+  if (!pickVxVerifiedType(merged)) {
+    const donorVerifiedType = others
+      .map((candidate) => pickVxVerifiedType(candidate))
+      .find(Boolean);
+    if (donorVerifiedType) {
+      merged.verified_type = donorVerifiedType;
+    }
+  }
   return merged;
 }
 
@@ -797,6 +864,7 @@ function normalizeQuoteMeta(payload) {
   });
   const authorName = pickVxName(payload, "");
   const authorHandle = pickVxHandle(payload, "");
+  const authorVerifiedType = pickVxVerifiedType(payload);
   const authorProfileImageUrl = pickVxProfileImage(payload);
   const sourceUrl = pickVxTweetUrl(payload);
   const metrics = extractTweetMetrics(payload);
@@ -816,6 +884,7 @@ function normalizeQuoteMeta(payload) {
     text,
     authorName,
     authorHandle,
+    authorVerifiedType,
     authorProfileImageUrl,
     sourceUrl,
     imageUrls: normalizeMediaItems(imageUrls),
@@ -1233,6 +1302,8 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
     sourceUrl,
     authorName: pickVxName(contentPayload, retweeterName),
     authorHandle: pickVxHandle(contentPayload, retweeterHandle),
+    authorVerifiedType:
+      pickVxVerifiedType(contentPayload) || pickVxVerifiedType(payload),
     // 리트윗이면 원문 작성 시각을 우선한다. RT 시각은 원문이 없을 때만 쓴다.
     tweetDate: formatDateLabel(
       pickVxRawDate(contentPayload) || pickVxRawDate(payload),

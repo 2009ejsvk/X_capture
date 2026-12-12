@@ -1,4 +1,4 @@
-import { getVisibleMediaItems } from "../media.js?v=community-media-order-20261212";
+import { getVisibleMediaItems } from "../media.js?v=verified-badge-20261213";
 
 export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.innerHTML = "";

@@ -31,10 +31,7 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/complete/WantedSansVariable.css"
     />
-    <link
-      rel="stylesheet"
-      href="./styles.css?v=community-media-order-20261212"
-    />
+    <link rel="stylesheet" href="./styles.css?v=verified-badge-20261213" />
   </head>
   <body>
     <main class="app-shell">
@@ -379,6 +376,18 @@
                         </div>
 
                         <div class="field-group">
+                          <label for="quoteAuthorVerifiedType"
+                            >원문 인증 배지</label
+                          >
+                          <select id="quoteAuthorVerifiedType">
+                            <option value="" selected>없음</option>
+                            <option value="blue">파란 딱지</option>
+                            <option value="gold">금색 딱지</option>
+                            <option value="gray">회색 딱지</option>
+                          </select>
+                        </div>
+
+                        <div class="field-group">
                           <label for="quoteTextMode">원문 길이</label
                           ><select id="quoteTextMode">
                             <option value="full" selected>전체 내용</option>
@@ -469,6 +478,15 @@
                     <div class="field-group">
                       <label for="authorHandle">핸들</label>
                       <input id="authorHandle" type="text" maxlength="40" />
+                    </div>
+                    <div class="field-group field-span-full">
+                      <label for="authorVerifiedType">인증 배지</label>
+                      <select id="authorVerifiedType">
+                        <option value="" selected>없음</option>
+                        <option value="blue">파란 딱지</option>
+                        <option value="gold">금색 딱지</option>
+                        <option value="gray">회색 딱지</option>
+                      </select>
                     </div>
                     <div class="field-group field-span-full">
                       <label for="tweetDate">날짜</label>
@@ -1085,9 +1103,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script
-      type="module"
-      src="./app.js?v=community-media-order-20261212"
-    ></script>
+    <script type="module" src="./app.js?v=verified-badge-20261213"></script>
   </body>
 </html>

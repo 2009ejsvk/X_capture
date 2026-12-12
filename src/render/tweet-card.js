@@ -1,13 +1,14 @@
-import { getVisibleMediaItems } from "../media.js?v=community-media-order-20261212";
+import { getVisibleMediaItems } from "../media.js?v=verified-badge-20261213";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=community-media-order-20261212";
-import { createTweetActionItem } from "./action-item.js?v=community-media-order-20261212";
-import { populateTweetMedia } from "./media.js?v=community-media-order-20261212";
-import { resolveSourceMeta } from "./source-meta.js?v=community-media-order-20261212";
-import { renderTextWithLinks } from "./text.js?v=community-media-order-20261212";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=community-media-order-20261212";
+} from "../utils.js?v=verified-badge-20261213";
+import { createTweetActionItem } from "./action-item.js?v=verified-badge-20261213";
+import { populateTweetMedia } from "./media.js?v=verified-badge-20261213";
+import { resolveSourceMeta } from "./source-meta.js?v=verified-badge-20261213";
+import { renderTextWithLinks } from "./text.js?v=verified-badge-20261213";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=verified-badge-20261213";
+import { createVerifiedBadgeElement } from "./verified-badge.js?v=verified-badge-20261213";
 
 export function createTweetCard(item) {
   const authorName = String(item.authorName || "").trim();
@@ -81,6 +82,10 @@ export function createTweetCard(item) {
   }
 
   meta.appendChild(nameNode);
+  const verifiedBadge = createVerifiedBadgeElement(item.authorVerifiedType);
+  if (verifiedBadge) {
+    meta.appendChild(verifiedBadge);
+  }
   meta.appendChild(handleNode);
 
   const platformMark = document.createElement("span");

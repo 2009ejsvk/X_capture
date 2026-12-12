@@ -2,26 +2,27 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=community-media-order-20261212";
+  normalizeVerifiedType,
+} from "../domain/tweet-model.js?v=verified-badge-20261213";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=community-media-order-20261212";
+} from "../media.js?v=verified-badge-20261213";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=community-media-order-20261212";
+} from "../utils.js?v=verified-badge-20261213";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=community-media-order-20261212";
+} from "../twitter-api.js?v=verified-badge-20261213";
 
 function markVideoThumbnailItems(items, isVideoThumbnailOnly) {
   const list = Array.isArray(items) ? items : [];
@@ -128,6 +129,8 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
   let fallbackStatusMessage = "";
 
   const patch = {
+    authorVerifiedType: "",
+    quoteAuthorVerifiedType: "",
     translationText: "",
     communityMediaHtml: "",
   };
@@ -188,6 +191,9 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
       if (vxMeta.authorHandle) {
         patch.authorHandle = vxMeta.authorHandle;
       }
+      patch.authorVerifiedType = normalizeVerifiedType(
+        vxMeta.authorVerifiedType,
+      );
       patch.replyCount = vxMeta.replyCount || "0";
       patch.retweetCount = vxMeta.retweetCount || "0";
       patch.likeCount = vxMeta.likeCount || "0";
@@ -219,6 +225,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
       sourceUrl: fallback.sourceUrl || normalized.canonicalUrl,
       authorName: fallback.authorName,
       authorHandle: fallback.authorHandle,
+      authorVerifiedType: normalizeVerifiedType(fallback.authorVerifiedType),
       tweetDate: fallback.tweetDate,
       tweetText: sanitizeFetchedTweetText(fallback.tweetText || ""),
       replyCount: fallback.replyCount || "0",
@@ -278,6 +285,9 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     videoPosterRemoteUrl: String(videoThumbnailUrl || "").trim(),
     quoteAuthorName: quoteMeta ? quoteMeta.authorName || "" : "",
     quoteAuthorHandle: quoteMeta ? quoteMeta.authorHandle || "" : "",
+    quoteAuthorVerifiedType: quoteMeta
+      ? normalizeVerifiedType(quoteMeta.authorVerifiedType)
+      : "",
     quoteAuthorProfileImageSrc: quoteMeta ? quoteAuthorProfileImageSrc : "",
     quoteAuthorProfileImageRemoteUrl: quoteMeta
       ? String(quoteMeta.authorProfileImageUrl || "").trim()

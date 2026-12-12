@@ -1260,9 +1260,21 @@ details[open] > summary::after {
 .author-meta {
   min-width: 0;
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 4px;
   flex: 1 1 auto;
+}
+
+.verified-badge {
+  width: calc(var(--capture-meta-size) * 1.06);
+  height: calc(var(--capture-meta-size) * 1.06);
+  flex: 0 0 auto;
+  display: inline-block;
+}
+
+.quote-verified-badge {
+  width: calc(var(--capture-secondary-size) * 1.08);
+  height: calc(var(--capture-secondary-size) * 1.08);
 }
 
 .name,
@@ -1385,7 +1397,7 @@ details[open] > summary::after {
   flex: 1 1 auto;
   display: flex;
   gap: 6px;
-  align-items: baseline;
+  align-items: center;
   min-width: 0;
 }
 

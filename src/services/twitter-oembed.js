@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./http.js?v=community-media-order-20261212";
+import { fetchWithTimeout } from "./http.js?v=verified-badge-20261213";
 
 export function parseOembedHtml(html) {
   const parser = new DOMParser();

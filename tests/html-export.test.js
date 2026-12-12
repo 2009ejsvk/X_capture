@@ -462,3 +462,38 @@ test("synced community media preserves reordered editor positions and visibility
   assert.doesNotMatch(hiddenVideo.html, /hidden\.mp4/);
   assert.match(hiddenVideo.html, /only-photo\.jpg/);
 });
+
+test("HTML export renders blue, gold, and gray verified badges for posts and quotes", () => {
+  const blueAndGold = buildTweetHtmlSnippet({
+    ...createInitialState(),
+    showAllQuotes: true,
+    posts: [
+      createPost({
+        authorName: "파란딱지",
+        authorVerifiedType: "blue",
+        quoteAuthorName: "금딱지",
+        quoteAuthorVerifiedType: "gold",
+        quoteText: "인용 내용",
+      }),
+    ],
+  });
+  assert.match(blueAndGold, /aria-label="인증 계정"[\s\S]*fill="#1d9bf0"/);
+  assert.match(blueAndGold, /aria-label="공식 조직 계정"[\s\S]*fill="#e2a817"/);
+
+  const gray = buildTweetHtmlSnippet({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        authorName: "정부기관",
+        authorVerifiedType: "gray",
+      }),
+    ],
+  });
+  assert.match(gray, /aria-label="정부·기관 계정"[\s\S]*fill="#829aab"/);
+
+  const none = buildTweetHtmlSnippet({
+    ...createInitialState(),
+    posts: [createPost({ authorName: "일반", authorVerifiedType: "" })],
+  });
+  assert.doesNotMatch(none, /인증 계정|공식 조직 계정|정부·기관 계정/);
+});
