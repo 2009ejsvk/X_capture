@@ -1,4 +1,4 @@
-import { parseCommunityMediaTags } from "../capture/html-export.js?v=verified-badge-20261213";
+import { parseCommunityMediaTags } from "../capture/html-export.js?v=reply-choice-20261213";
 
 export function createCommunityMediaEditor(
   template,

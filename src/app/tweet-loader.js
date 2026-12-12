@@ -3,26 +3,27 @@ import {
   createReplyParentState,
   hasRenderableReply,
   normalizeVerifiedType,
-} from "../domain/tweet-model.js?v=verified-badge-20261213";
+} from "../domain/tweet-model.js?v=reply-choice-20261213";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=verified-badge-20261213";
+} from "../media.js?v=reply-choice-20261213";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=verified-badge-20261213";
+} from "../utils.js?v=reply-choice-20261213";
 import {
+  fetchReplyParentsFromVx,
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=verified-badge-20261213";
+} from "../twitter-api.js?v=reply-choice-20261213";
 
 function markVideoThumbnailItems(items, isVideoThumbnailOnly) {
   const list = Array.isArray(items) ? items : [];
@@ -125,6 +126,8 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
   let profileImageUrl = "";
   let quoteMeta = null;
   let replyParentMetas = [];
+  let replyParentId = "";
+  let replyParentHandle = "";
   let usedFallback = false;
   let fallbackStatusMessage = "";
 
@@ -208,6 +211,8 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
       replyParentMetas = Array.isArray(vxMeta.replyParents)
         ? vxMeta.replyParents
         : [];
+      replyParentId = String(vxMeta.replyParentId || "").trim();
+      replyParentHandle = String(vxMeta.replyParentHandle || "").trim();
     } catch (error) {
       if (options.signal && options.signal.aborted) {
         throw error;
@@ -245,6 +250,8 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     replyParentMetas = Array.isArray(fallback.replyParents)
       ? fallback.replyParents
       : [];
+    replyParentId = String(fallback.replyParentId || "").trim();
+    replyParentHandle = String(fallback.replyParentHandle || "").trim();
     fallbackStatusMessage = `${formatOembedError(oembedError)} 보조 경로로 불러왔습니다.`;
   }
 
@@ -301,5 +308,16 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     patch,
     usedFallback,
     fallbackStatusMessage,
+    replyParentId,
+    replyParentHandle,
   };
+}
+
+export async function loadReplyParentsFromId(parentTweetId, options = {}) {
+  const replyParentMetas = await fetchReplyParentsFromVx(
+    parentTweetId,
+    options,
+  );
+  const replyParents = await normalizeReplyParents(replyParentMetas, options);
+  return replyParents.filter(hasRenderableReply).reverse();
 }

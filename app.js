@@ -1,33 +1,38 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=verified-badge-20261213";
-import { createCaptureFilename } from "./src/capture/filename.js?v=verified-badge-20261213";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=verified-badge-20261213";
-import { planTargetPages } from "./src/capture/pages.js?v=verified-badge-20261213";
+} from "./src/capture.js?v=reply-choice-20261213";
+import { createCaptureFilename } from "./src/capture/filename.js?v=reply-choice-20261213";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=reply-choice-20261213";
+import { planTargetPages } from "./src/capture/pages.js?v=reply-choice-20261213";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=verified-badge-20261213";
-import { getElements } from "./src/app/elements.js?v=verified-badge-20261213";
+} from "./src/app/chips.js?v=reply-choice-20261213";
+import { getElements } from "./src/app/elements.js?v=reply-choice-20261213";
 import {
   getTweetUrls,
+  loadReplyParentsFromId,
   loadTweetBatch,
-} from "./src/app/tweet-loader.js?v=verified-badge-20261213";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=verified-badge-20261213";
+} from "./src/app/tweet-loader.js?v=reply-choice-20261213";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=reply-choice-20261213";
 import {
   createInitialState,
   createPost,
   hasPostEdits,
   normalizeVerifiedType,
   restorePostDraft,
-} from "./src/domain/tweet-model.js?v=verified-badge-20261213";
+} from "./src/domain/tweet-model.js?v=reply-choice-20261213";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=verified-badge-20261213";
-import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
+} from "./src/media.js?v=reply-choice-20261213";
+import { createRenderer } from "./src/render.js?v=reply-choice-20261213";
+import {
+  sanitizeFetchedTweetText,
+  stripLeadingReplyMentions,
+} from "./src/utils.js?v=reply-choice-20261213";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -88,6 +93,7 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
   let draftSaveTimer = 0;
   let draftRestored = false;
   let htmlPreviewResult = null;
+  let pendingReplyChoiceResolver = null;
 
   const tabs = {
     post: [elements.editorPostTab, elements.postEditorSection, "글 편집"],
@@ -389,7 +395,7 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
       .filter((post) => post.pendingUrl)
       .map((post) => ({
         url: post.pendingUrl,
-        includeReplyParents: post.includeReplyParents,
+        includeReplyParents: false,
       }));
   }
 
@@ -397,13 +403,65 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
     return String(url || "").match(/\/status\/(\d+)/i)?.[1];
   }
 
+  function getExistingPostIds() {
+    return new Set(
+      state.posts
+        .flatMap((post) =>
+          [post.inputUrl, post.sourceUrl, post.pendingUrl].map(getPostId),
+        )
+        .filter(Boolean),
+    );
+  }
+
+  function closeReplyChoice(choice = "single") {
+    if (elements.replyChoice?.open) {
+      elements.replyChoice.close();
+    }
+    const resolve = pendingReplyChoiceResolver;
+    pendingReplyChoiceResolver = null;
+    if (resolve) {
+      resolve(choice);
+    }
+  }
+
+  function askReplyLoadMode(targets) {
+    if (
+      !elements.replyChoice ||
+      typeof elements.replyChoice.showModal !== "function"
+    ) {
+      return Promise.resolve("single");
+    }
+
+    if (pendingReplyChoiceResolver) {
+      closeReplyChoice("cancel");
+    }
+
+    const replyTargets = Array.isArray(targets) ? targets : [];
+    const target = replyTargets[0];
+    if (replyTargets.length > 1) {
+      elements.replyChoiceMessage.textContent = `불러온 글 중 ${replyTargets.length}개가 다른 글에 달린 답글입니다. 이전 답글을 모두 이어서 불러올까요, 아니면 불러온 글만 단독으로 유지할까요?`;
+    } else if (target?.replyParentHandle) {
+      elements.replyChoiceMessage.textContent = `${target.replyParentHandle}님의 글에 달린 답글입니다. 이전 답글을 모두 이어서 불러올까요, 아니면 이 글만 단독으로 불러올까요?`;
+    } else {
+      elements.replyChoiceMessage.textContent =
+        "다른 글에 달린 답글입니다. 이전 답글을 모두 이어서 불러올까요, 아니면 이 글만 단독으로 불러올까요?";
+    }
+
+    return new Promise((resolve) => {
+      pendingReplyChoiceResolver = resolve;
+      elements.replyChoice.showModal();
+      elements.loadReplyThreadBtn?.focus();
+    });
+  }
+
   function applyLoadedPosts(results) {
     const loaded = results.filter((result) => result.patch);
     if (!loaded.length) {
-      return;
+      return [];
     }
     const byUrl = new Map(loaded.map((result) => [result.url, result]));
     const keepBlank = hasWorkingPost();
+    const createdTargets = [];
     state.posts = state.posts.flatMap((post) => {
       if (!post.pendingUrl) {
         return keepBlank ? [post] : [];
@@ -413,11 +471,17 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
         return [post];
       }
       const { replyParents, ...values } = result.patch;
-      return [
-        ...replyParents.slice().reverse(),
-        createPost({ ...values, inputUrl: result.url }),
-      ];
+      const createdPost = createPost({ ...values, inputUrl: result.url });
+      if (result.replyParentId && !replyParents.length) {
+        createdTargets.push({
+          post: createdPost,
+          replyParentId: result.replyParentId,
+          replyParentHandle: result.replyParentHandle || "",
+        });
+      }
+      return [...replyParents.slice().reverse(), createdPost];
     });
+    return createdTargets;
   }
 
   async function fetchPostLinks(retrying = false) {
@@ -432,16 +496,10 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
         setStatus("X 게시글 링크를 입력해 주세요.", "error");
         return;
       }
-      const existing = new Set(
-        state.posts.flatMap((post) =>
-          [post.inputUrl, post.sourceUrl, post.pendingUrl].map(getPostId),
-        ),
-      );
-      const includeReplyParents =
-        !hasWorkingPost() && !pending.length && urls.length === 1;
+      const existing = getExistingPostIds();
       requests = urls
         .filter((url) => !existing.has(getPostId(url)))
-        .map((url) => ({ url, includeReplyParents }));
+        .map((url) => ({ url, includeReplyParents: false }));
       if (!requests.length) {
         setStatus("이미 불러왔거나 재시도 목록에 있는 링크입니다.");
         return;
@@ -478,7 +536,7 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
           setStatus(`X 링크 ${position}/${total} 불러오는 중…`, "progress"),
       });
       const selected = renderer.getEditingTarget();
-      applyLoadedPosts(results);
+      const createdTargets = applyLoadedPosts(results);
       if (selected === renderer.getEditingTarget()) {
         renderer.updatePostNavigation();
         refreshThreadControls();
@@ -491,15 +549,99 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
 
       const loadedCount = results.filter(({ patch }) => patch).length;
       const remaining = getPendingPosts().length;
-      setStatus(
-        remaining
-          ? `${loadedCount}개 불러왔습니다. 실패한 링크 ${remaining}개를 다시 시도할 수 있습니다.`
-          : results[0].fallbackStatusMessage && results.length === 1
-            ? results[0].fallbackStatusMessage
-            : `X 게시글 ${loadedCount}개를 불러왔습니다.`,
-        remaining ? "error" : "success",
+      const existingIds = getExistingPostIds();
+      const replyTargets = createdTargets.filter(
+        (target) =>
+          target.replyParentId && !existingIds.has(target.replyParentId),
       );
-      if (autoCapture && loadedCount && !remaining) {
+      let replyStatusMessage = "";
+      let replyStatusType = "success";
+
+      if (replyTargets.length && !controller.signal.aborted) {
+        setStatus("");
+        const choice = await askReplyLoadMode(replyTargets);
+        if (controller.signal.aborted) {
+          return;
+        }
+        if (choice === "thread") {
+          let totalAddedParents = 0;
+          let progressCount = 0;
+          for (const target of replyTargets) {
+            controller.signal.throwIfAborted();
+            const stopAtIds = getExistingPostIds();
+            if (stopAtIds.has(target.replyParentId)) {
+              continue;
+            }
+            const parentPosts = await loadReplyParentsFromId(
+              target.replyParentId,
+              {
+                signal: controller.signal,
+                stopAtIds,
+                onProgress: () => {
+                  progressCount += 1;
+                  setStatus(
+                    `이전 답글 ${progressCount}개째 불러오는 중…`,
+                    "progress",
+                  );
+                },
+              },
+            );
+            if (!parentPosts.length) {
+              continue;
+            }
+            const currentIndex = state.posts.indexOf(target.post);
+            if (currentIndex < 0) {
+              continue;
+            }
+            state.posts.splice(currentIndex, 0, ...parentPosts);
+            target.post.tweetText = sanitizeFetchedTweetText(
+              stripLeadingReplyMentions(target.post.tweetText),
+              {
+                stripShortLinks:
+                  normalizeMediaItems(target.post.imageDataUrls).length > 0,
+              },
+            );
+            totalAddedParents += parentPosts.length;
+          }
+
+          applyStateToInputs();
+          setEditorTab(activeEditorTab);
+          renderPreview();
+          scheduleDraftSave();
+
+          if (totalAddedParents > 0) {
+            replyStatusMessage = remaining
+              ? `이전 답글 ${totalAddedParents}개를 포함해 불러왔습니다. 실패한 링크 ${remaining}개를 다시 시도할 수 있습니다.`
+              : `이전 답글 ${totalAddedParents}개를 함께 불러왔습니다.`;
+            replyStatusType = remaining ? "error" : "success";
+          } else {
+            replyStatusMessage =
+              "이전 답글을 불러오지 못해 현재 글만 유지했습니다.";
+            replyStatusType = "error";
+          }
+        } else if (choice === "single" && !remaining) {
+          replyStatusMessage =
+            loadedCount > 1
+              ? `X 게시글 ${loadedCount}개를 단독으로 불러왔습니다.`
+              : "이 글만 단독으로 불러왔습니다.";
+        }
+      }
+
+      setStatus(
+        replyStatusMessage ||
+          (remaining
+            ? `${loadedCount}개 불러왔습니다. 실패한 링크 ${remaining}개를 다시 시도할 수 있습니다.`
+            : results[0].fallbackStatusMessage && results.length === 1
+              ? results[0].fallbackStatusMessage
+              : `X 게시글 ${loadedCount}개를 불러왔습니다.`),
+        replyStatusMessage ? replyStatusType : remaining ? "error" : "success",
+      );
+      if (
+        autoCapture &&
+        loadedCount &&
+        !remaining &&
+        !controller.signal.aborted
+      ) {
         await runCapture([elements.captureArea]);
       }
     } catch (error) {
@@ -510,6 +652,9 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
         );
       }
     } finally {
+      if (elements.replyChoice?.open) {
+        closeReplyChoice("cancel");
+      }
       activeFetchController = null;
       elements.fetchBtn.disabled = false;
       elements.retryPostsBtn.disabled = false;
@@ -839,7 +984,8 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
     if (
       isCapturing ||
       elements.captureBtn.disabled ||
-      elements.saveChoice.open
+      elements.saveChoice.open ||
+      elements.replyChoice?.open
     ) {
       return;
     }
@@ -895,6 +1041,7 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
 
   function resetEditors() {
     activeFetchController?.abort();
+    closeReplyChoice("cancel");
     queuedPaste = false;
     const snapshot = JSON.stringify({
       ...state,
@@ -1063,6 +1210,26 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
         closeSaveChoice();
       }
     });
+    elements.loadReplyThreadBtn?.addEventListener("click", () =>
+      closeReplyChoice("thread"),
+    );
+    elements.keepSinglePostBtn?.addEventListener("click", () =>
+      closeReplyChoice("single"),
+    );
+    elements.replyChoice?.addEventListener("click", (event) => {
+      if (event.target === elements.replyChoice) {
+        closeReplyChoice("single");
+      }
+    });
+    elements.replyChoice?.addEventListener("cancel", (event) => {
+      event.preventDefault();
+      closeReplyChoice("single");
+    });
+    elements.replyChoice?.addEventListener("close", () => {
+      if (pendingReplyChoiceResolver) {
+        closeReplyChoice("single");
+      }
+    });
     elements.savePostOnlyBtn.addEventListener("click", () =>
       saveSingleCard(renderer.getEditingTarget()),
     );
@@ -1160,6 +1327,11 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
         return;
       }
       if (event.key === "Escape") {
+        if (elements.replyChoice?.open) {
+          event.preventDefault();
+          closeReplyChoice("single");
+          return;
+        }
         if (elements.saveChoice.open) {
           event.preventDefault();
           closeSaveChoice();
@@ -1177,7 +1349,7 @@ import { createRenderer } from "./src/render.js?v=verified-badge-20261213";
         }
       }
 
-      if (elements.saveChoice.open) return;
+      if (elements.replyChoice?.open || elements.saveChoice.open) return;
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
         onCapture();

@@ -1,11 +1,11 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=verified-badge-20261213";
-import { createCaptureFilename } from "./capture/filename.js?v=verified-badge-20261213";
+} from "./domain/capture-settings.js?v=reply-choice-20261213";
+import { createCaptureFilename } from "./capture/filename.js?v=reply-choice-20261213";
 
-import { showImageDownloads } from "./capture/batch.js?v=verified-badge-20261213";
-import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=verified-badge-20261213";
+import { showImageDownloads } from "./capture/batch.js?v=reply-choice-20261213";
+import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=reply-choice-20261213";
 
 let activeDownloadHref = "";
 

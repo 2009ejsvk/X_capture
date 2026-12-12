@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=verified-badge-20261213";
+import { normalizeMediaItems } from "../media.js?v=reply-choice-20261213";
 
 export function createMediaSelector(
   titleText,

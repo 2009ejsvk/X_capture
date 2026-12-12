@@ -1,7 +1,7 @@
 import {
   normalizeHandle,
   toDisplayText,
-} from "./utils.js?v=verified-badge-20261213";
+} from "./utils.js?v=reply-choice-20261213";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -11,25 +11,25 @@ import {
   normalizeCaptureOutlineColor,
   normalizeCaptureOutlineWidth,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=verified-badge-20261213";
+} from "./domain/capture-settings.js?v=reply-choice-20261213";
 import {
   getVisibleMediaSrcs,
   normalizeMediaItems,
   syncCommunityMediaToPost,
-} from "./media.js?v=verified-badge-20261213";
+} from "./media.js?v=reply-choice-20261213";
 import {
   formatQuoteText,
   getVisiblePostQuote,
   hasQuoteContent,
   normalizeVerifiedType,
-} from "./domain/tweet-model.js?v=verified-badge-20261213";
-import { parseCommunityMediaTags } from "./capture/html-export.js?v=verified-badge-20261213";
-import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=verified-badge-20261213";
-import { createMediaSelector } from "./render/media-selector.js?v=verified-badge-20261213";
-import { populateTweetMedia } from "./render/media.js?v=verified-badge-20261213";
-import { createTweetCard } from "./render/tweet-card.js?v=verified-badge-20261213";
-import { renderTextWithLinks } from "./render/text.js?v=verified-badge-20261213";
-import { createVerifiedBadgeElement } from "./render/verified-badge.js?v=verified-badge-20261213";
+} from "./domain/tweet-model.js?v=reply-choice-20261213";
+import { parseCommunityMediaTags } from "./capture/html-export.js?v=reply-choice-20261213";
+import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=reply-choice-20261213";
+import { createMediaSelector } from "./render/media-selector.js?v=reply-choice-20261213";
+import { populateTweetMedia } from "./render/media.js?v=reply-choice-20261213";
+import { createTweetCard } from "./render/tweet-card.js?v=reply-choice-20261213";
+import { renderTextWithLinks } from "./render/text.js?v=reply-choice-20261213";
+import { createVerifiedBadgeElement } from "./render/verified-badge.js?v=reply-choice-20261213";
 
 export function createRenderer(elements, state, options) {
   let selectedPost = null;

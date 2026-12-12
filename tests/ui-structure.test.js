@@ -35,6 +35,10 @@ test("responsive UX controls and editor sections are present", () => {
     "saveChoice",
     "saveOneBtn",
     "saveEachBtn",
+    "replyChoice",
+    "replyChoiceMessage",
+    "loadReplyThreadBtn",
+    "keepSinglePostBtn",
     "toast",
     "editorPostTab",
     "editorMediaTab",
@@ -313,7 +317,13 @@ test("every local module import shares one cache-busting token", () => {
   assert.equal(tokens.size, 1, `mixed tokens: ${[...tokens].join(", ")}`);
 
   const [token] = [...tokens];
-  assert.equal(token, "verified-badge-20261213");
+  assert.equal(token, "reply-choice-20261213");
   assert.ok(html.includes(`src="./app.js?v=${token}"`));
   assert.ok(html.includes(`href="./styles.css?v=${token}"`));
+});
+
+test("reply posts ask whether to fetch the parent chain or keep single", () => {
+  assert.match(app, /function askReplyLoadMode\(targets\)/);
+  assert.match(app, /loadReplyParentsFromId/);
+  assert.match(app, /includeReplyParents:\s*false/);
 });

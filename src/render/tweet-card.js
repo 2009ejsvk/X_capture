@@ -1,14 +1,14 @@
-import { getVisibleMediaItems } from "../media.js?v=verified-badge-20261213";
+import { getVisibleMediaItems } from "../media.js?v=reply-choice-20261213";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=verified-badge-20261213";
-import { createTweetActionItem } from "./action-item.js?v=verified-badge-20261213";
-import { populateTweetMedia } from "./media.js?v=verified-badge-20261213";
-import { resolveSourceMeta } from "./source-meta.js?v=verified-badge-20261213";
-import { renderTextWithLinks } from "./text.js?v=verified-badge-20261213";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=verified-badge-20261213";
-import { createVerifiedBadgeElement } from "./verified-badge.js?v=verified-badge-20261213";
+} from "../utils.js?v=reply-choice-20261213";
+import { createTweetActionItem } from "./action-item.js?v=reply-choice-20261213";
+import { populateTweetMedia } from "./media.js?v=reply-choice-20261213";
+import { resolveSourceMeta } from "./source-meta.js?v=reply-choice-20261213";
+import { renderTextWithLinks } from "./text.js?v=reply-choice-20261213";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=reply-choice-20261213";
+import { createVerifiedBadgeElement } from "./verified-badge.js?v=reply-choice-20261213";
 
 export function createTweetCard(item) {
   const authorName = String(item.authorName || "").trim();

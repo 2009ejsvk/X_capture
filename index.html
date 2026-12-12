@@ -31,7 +31,7 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/complete/WantedSansVariable.css"
     />
-    <link rel="stylesheet" href="./styles.css?v=verified-badge-20261213" />
+    <link rel="stylesheet" href="./styles.css?v=reply-choice-20261213" />
   </head>
   <body>
     <main class="app-shell">
@@ -1052,6 +1052,27 @@
         </div>
       </dialog>
       <dialog
+        id="replyChoice"
+        class="save-choice reply-choice"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="replyChoiceTitle"
+      >
+        <div class="save-choice-card">
+          <h2 id="replyChoiceTitle">답글이 달린 글입니다</h2>
+          <p id="replyChoiceMessage" class="save-choice-hint">
+            이전 답글을 모두 이어서 불러올까요, 아니면 이 글만 단독으로
+            불러올까요?
+          </p>
+          <button id="loadReplyThreadBtn" class="btn btn-accent" type="button">
+            이전 답글 모두 불러오기
+          </button>
+          <button id="keepSinglePostBtn" class="btn btn-ghost" type="button">
+            이 글만 단독으로 불러오기
+          </button>
+        </div>
+      </dialog>
+      <dialog
         id="imageDownloads"
         class="image-downloads"
         aria-labelledby="imageDownloadsTitle"
@@ -1103,6 +1124,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=verified-badge-20261213"></script>
+    <script type="module" src="./app.js?v=reply-choice-20261213"></script>
   </body>
 </html>

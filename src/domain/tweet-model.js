@@ -2,13 +2,13 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=verified-badge-20261213";
+} from "../utils.js?v=reply-choice-20261213";
 import {
   DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=verified-badge-20261213";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=verified-badge-20261213";
+} from "../media.js?v=reply-choice-20261213";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=reply-choice-20261213";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;

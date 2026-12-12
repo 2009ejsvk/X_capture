@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { fetchTweetFromVx } from "../src/services/vx-twitter.js";
+import {
+  fetchReplyParentsFromVx,
+  fetchTweetFromVx,
+} from "../src/services/vx-twitter.js";
 
 function jsonResponse(body, status = 200) {
   return {
@@ -713,4 +716,138 @@ test("fetchTweetFromVx detects blue, gold, gray, quote, and backfilled verificat
 
   const backfilled = await fetchTweetFromVx("1004", { timeoutMs: 0 });
   assert.equal(backfilled.authorVerifiedType, "blue");
+});
+
+test("fetchTweetFromVx reports replyParentId without fetching parents and backfills reply metadata", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const requestedIds = [];
+  const photo = "https://pbs.twimg.com/media/REPLY_RICH.jpg";
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    const url = String(resource);
+    const id = url.match(/\/status\/(\d+)/)?.[1] || "";
+    requestedIds.push(`${url.includes("fxtwitter") ? "fx" : "vx"}:${id}`);
+
+    if (id === "2000000002" && url.includes("api.fxtwitter.com")) {
+      return jsonResponse({
+        tweet: {
+          id: "2000000002",
+          user_name: "Child",
+          user_screen_name: "child",
+          text: "@parent hello reply",
+          replying_to: "parent",
+          replying_to_status: "2000000001",
+        },
+      });
+    }
+
+    if (id === "2000000002" && url.includes("api.vxtwitter.com")) {
+      return jsonResponse({
+        tweet: {
+          tweetID: "2000000002",
+          user_name: "Child",
+          user_screen_name: "child",
+          text: "@parent hello reply",
+          mediaURLs: [photo],
+          media_extended: [{ type: "image", url: photo }],
+        },
+      });
+    }
+
+    return jsonResponse({}, 404);
+  };
+
+  const result = await fetchTweetFromVx("2000000002", {
+    includeReplyParents: false,
+    timeoutMs: 0,
+  });
+
+  assert.equal(result.replyParentId, "2000000001");
+  assert.equal(result.replyParentHandle, "@parent");
+  assert.deepEqual(result.replyParents, []);
+  assert.equal(result.tweetText, "@parent hello reply");
+  assert.deepEqual(result.imageUrls, [photo]);
+  assert.deepEqual(requestedIds, ["fx:2000000002", "vx:2000000002"]);
+});
+
+test("fetchReplyParentsFromVx walks parent chain, keeps video/verified metadata, and stops at stopAtIds", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const fetchedIds = [];
+  const progressCounts = [];
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    const url = String(resource);
+    if (!url.includes("api.fxtwitter.com")) {
+      return jsonResponse({}, 404);
+    }
+    const id = url.match(/\/status\/(\d+)/)?.[1] || "";
+    fetchedIds.push(id);
+
+    if (id === "3000000002") {
+      return jsonResponse({
+        tweet: {
+          id: "3000000002",
+          author: {
+            name: "Mid",
+            screen_name: "mid",
+            verification: { verified: true, type: "individual" },
+          },
+          text: "@root mid reply",
+          replying_to: "root",
+          replying_to_status: "3000000001",
+          media: {
+            all: [
+              {
+                type: "video",
+                thumbnail_url:
+                  "https://pbs.twimg.com/ext_tw_video_thumb/3002/thumb.jpg",
+                variants: [
+                  {
+                    url: "https://video.twimg.com/ext_tw_video/3002/clip.mp4",
+                    content_type: "video/mp4",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+    }
+
+    if (id === "3000000001") {
+      return jsonResponse({
+        tweet: {
+          id: "3000000001",
+          author: { name: "Root", screen_name: "root" },
+          text: "root post",
+          replying_to: "earlier",
+          replying_to_status: "3000000000",
+        },
+      });
+    }
+
+    return jsonResponse({}, 404);
+  };
+
+  const parents = await fetchReplyParentsFromVx("3000000002", {
+    timeoutMs: 0,
+    stopAtIds: new Set(["3000000000"]),
+    onProgress: (count) => progressCounts.push(count),
+  });
+
+  assert.deepEqual(fetchedIds, ["3000000002", "3000000001"]);
+  assert.deepEqual(progressCounts, [1, 2]);
+  assert.equal(parents.length, 2);
+  assert.equal(parents[0].authorHandle, "@mid");
+  assert.equal(parents[0].authorVerifiedType, "blue");
+  assert.deepEqual(parents[0].videoUrls, [
+    "https://video.twimg.com/ext_tw_video/3002/clip.mp4",
+  ]);
+  assert.equal(parents[1].authorHandle, "@root");
 });

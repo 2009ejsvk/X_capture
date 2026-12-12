@@ -1,4 +1,4 @@
-import { normalizeVerifiedType } from "../domain/tweet-model.js?v=verified-badge-20261213";
+import { normalizeVerifiedType } from "../domain/tweet-model.js?v=reply-choice-20261213";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const VERIFIED_SEAL_PATH =

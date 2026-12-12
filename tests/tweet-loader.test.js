@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   getTweetUrls,
+  loadReplyParentsFromId,
   loadTweetBatch,
   loadTweetFromUrl,
 } from "../src/app/tweet-loader.js";
@@ -330,4 +331,81 @@ test("loadTweetFromUrl tags video-only thumbnails and preserves mixed photo+vide
   assert.equal(mixed.patch.videoInsertIndex, 1);
   assert.equal(mixed.patch.authorVerifiedType, "blue");
   assert.equal(mixed.patch.quoteAuthorVerifiedType, "gold");
+});
+
+test("loadTweetFromUrl surfaces replyParentId cleanly and loadReplyParentsFromId returns chronological parents", async (t) => {
+  const originalFetch = globalThis.fetch;
+  const fetchedIds = [];
+  withDomParserStub(t);
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    const url = String(resource);
+    if (!url.includes("api.fxtwitter.com")) {
+      return jsonResponse({}, 404);
+    }
+    const id = url.match(/\/status\/(\d+)/)?.[1] || "";
+    fetchedIds.push(id);
+
+    if (id === "9000000003") {
+      return jsonResponse({
+        tweet: {
+          id: "9000000003",
+          author: { name: "Third", screen_name: "third" },
+          text: "@second third message",
+          url: "https://x.com/third/status/9000000003",
+          replying_to: "second",
+          replying_to_status: "9000000002",
+        },
+      });
+    }
+    if (id === "9000000002") {
+      return jsonResponse({
+        tweet: {
+          id: "9000000002",
+          author: { name: "Second", screen_name: "second" },
+          text: "@first second message",
+          url: "https://x.com/second/status/9000000002",
+          replying_to: "first",
+          replying_to_status: "9000000001",
+        },
+      });
+    }
+    if (id === "9000000001") {
+      return jsonResponse({
+        tweet: {
+          id: "9000000001",
+          author: { name: "First", screen_name: "first" },
+          text: "first message",
+          url: "https://x.com/first/status/9000000001",
+        },
+      });
+    }
+
+    return jsonResponse({}, 404);
+  };
+
+  const singleResult = await loadTweetFromUrl(
+    "https://x.com/third/status/9000000003",
+    {
+      includeReplyParents: false,
+      timeoutMs: 0,
+    },
+  );
+  assert.deepEqual(fetchedIds, ["9000000003"]);
+  assert.equal(singleResult.replyParentId, "9000000002");
+  assert.equal(singleResult.replyParentHandle, "@second");
+  assert.equal(singleResult.patch.tweetText, "@second third message");
+  assert.deepEqual(singleResult.patch.replyParents, []);
+
+  const parents = await loadReplyParentsFromId(singleResult.replyParentId, {
+    timeoutMs: 0,
+  });
+  assert.deepEqual(fetchedIds, ["9000000003", "9000000002", "9000000001"]);
+  assert.deepEqual(
+    parents.map((post) => post.tweetText),
+    ["first message", "second message"],
+  );
 });

@@ -7,16 +7,16 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=verified-badge-20261213";
+} from "../utils.js?v=reply-choice-20261213";
 import {
   MAX_REPLY_PARENTS,
   normalizeVerifiedType,
-} from "../domain/tweet-model.js?v=verified-badge-20261213";
+} from "../domain/tweet-model.js?v=reply-choice-20261213";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=verified-badge-20261213";
-import { fetchWithTimeout } from "./http.js?v=verified-badge-20261213";
+} from "../media.js?v=reply-choice-20261213";
+import { fetchWithTimeout } from "./http.js?v=reply-choice-20261213";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {
@@ -466,6 +466,8 @@ function pickReplyParentReference(payload) {
     payload.in_reply_to_status_id,
     payload.in_reply_to_status_id_str,
     payload.reply && payload.reply.status,
+    payload.reply && payload.reply.id,
+    payload.reply && payload.reply.status_id,
   ];
 
   for (const candidate of candidates) {
@@ -773,29 +775,67 @@ function backfillEngagementCounts(best, others) {
       merged.verified_type = donorVerifiedType;
     }
   }
+  if (!pickReplyParentReference(merged)) {
+    const donorRef = others
+      .map((candidate) => pickReplyParentReference(candidate))
+      .find(Boolean);
+    if (donorRef) {
+      if (donorRef.id) {
+        merged.replying_to_status = donorRef.id;
+      } else if (donorRef.payload) {
+        merged.reply = {
+          ...(merged.reply && typeof merged.reply === "object"
+            ? merged.reply
+            : {}),
+          status: donorRef.payload,
+        };
+      }
+    }
+  }
+  if (!pickReplyContextHandle(merged)) {
+    const donorHandle = others
+      .map((candidate) => pickReplyContextHandle(candidate))
+      .find(Boolean);
+    if (donorHandle) {
+      merged.replying_to = donorHandle.replace(/^@/, "");
+    }
+  }
   return merged;
 }
 
-async function resolveReplyParentPayloads(
-  contentPayload,
-  fallbackPayload,
+function normalizeStopAtIds(stopAtIds) {
+  const normalized = new Set();
+  if (!stopAtIds) {
+    return normalized;
+  }
+  for (const candidate of stopAtIds) {
+    const id = extractTweetId(candidate);
+    if (id) {
+      normalized.add(id);
+    }
+  }
+  return normalized;
+}
+
+async function resolveReplyParentPayloadsFromReferences(
+  references,
   maxDepth,
   options = {},
 ) {
-  const references = [
-    pickReplyParentReference(contentPayload),
-    pickReplyParentReference(fallbackPayload),
-  ].filter(Boolean);
-  if (!references.length) {
+  const validReferences = (Array.isArray(references) ? references : []).filter(
+    Boolean,
+  );
+  if (!validReferences.length) {
     return [];
   }
 
   const depthLimit = Number.isFinite(maxDepth)
     ? Math.max(1, Number(maxDepth))
     : 5;
+  const stopAtIds = normalizeStopAtIds(options.stopAtIds);
   const triedFetchIds = new Set();
 
-  for (const startReference of references) {
+  for (const startReference of validReferences) {
     const payloads = [];
     const seenPayloadIds = new Set();
     let currentReference = startReference;
@@ -810,7 +850,7 @@ async function resolveReplyParentPayloads(
         currentPayload = currentReference.payload;
       } else if (currentReference.id) {
         const id = extractTweetId(currentReference.id);
-        if (!id || triedFetchIds.has(id)) {
+        if (!id || triedFetchIds.has(id) || stopAtIds.has(id)) {
           break;
         }
 
@@ -830,7 +870,10 @@ async function resolveReplyParentPayloads(
       }
 
       const payloadId = extractTweetId(pickPayloadTweetId(currentPayload));
-      if (payloadId && seenPayloadIds.has(payloadId)) {
+      if (
+        payloadId &&
+        (seenPayloadIds.has(payloadId) || stopAtIds.has(payloadId))
+      ) {
         break;
       }
       if (payloadId) {
@@ -851,6 +894,22 @@ async function resolveReplyParentPayloads(
   }
 
   return [];
+}
+
+async function resolveReplyParentPayloads(
+  contentPayload,
+  fallbackPayload,
+  maxDepth,
+  options = {},
+) {
+  return resolveReplyParentPayloadsFromReferences(
+    [
+      pickReplyParentReference(contentPayload),
+      pickReplyParentReference(fallbackPayload),
+    ],
+    maxDepth,
+    options,
+  );
 }
 
 function normalizeQuoteMeta(payload) {
@@ -902,6 +961,7 @@ function normalizeReplyParentMeta(payload) {
   }
 
   const mediaMeta = inspectVxMedia(payload);
+  const videoUrls = pickVxVideos(payload);
   const normalized = normalizeQuoteMeta(payload);
   if (normalized) {
     const replyText = sanitizeFetchedTweetText(
@@ -912,8 +972,14 @@ function normalizeReplyParentMeta(payload) {
       ...normalized,
       text: replyText,
       translationText: "",
+      videoUrls,
       videoThumbnailOnly: mediaMeta.videoThumbnailOnly,
-      videoInsertIndex: mediaMeta.videoInsertIndex,
+      videoInsertIndex:
+        !mediaMeta.videoThumbnailOnly &&
+        videoUrls.length > 0 &&
+        Number.isInteger(mediaMeta.videoInsertIndex)
+          ? mediaMeta.videoInsertIndex
+          : null,
       videoThumbnailUrl: mediaMeta.videoThumbnail || "",
     };
   }
@@ -1174,6 +1240,44 @@ function pickVxVideos(payload) {
   return [...new Set(videos)].slice(0, MAX_MEDIA_ITEMS);
 }
 
+function normalizeUniqueReplyParents(replyParentPayloads) {
+  const replyParents = [];
+  const seenReplyKeys = new Set();
+  (Array.isArray(replyParentPayloads) ? replyParentPayloads : [])
+    .map(normalizeReplyParentMeta)
+    .filter(Boolean)
+    .forEach((meta) => {
+      const key = [
+        normalizeHandle(meta.authorHandle, ""),
+        String(meta.authorName || "").trim(),
+        String(meta.text || "").trim(),
+        String(meta.sourceUrl || "").trim(),
+      ].join("|");
+      if (seenReplyKeys.has(key)) {
+        return;
+      }
+      seenReplyKeys.add(key);
+      replyParents.push(meta);
+    });
+  return replyParents;
+}
+
+export async function fetchReplyParentsFromVx(parentTweetId, options = {}) {
+  const startId = extractTweetId(parentTweetId);
+  if (!startId) {
+    return [];
+  }
+
+  const maxDepth =
+    options.maxDepth === undefined ? MAX_REPLY_PARENTS : options.maxDepth;
+  const replyParentPayloads = await resolveReplyParentPayloadsFromReferences(
+    [{ id: startId }],
+    maxDepth,
+    options,
+  );
+  return normalizeUniqueReplyParents(replyParentPayloads);
+}
+
 export async function fetchTweetFromVx(tweetId, options = {}) {
   const payload = await fetchRawTweetPayload(tweetId, options);
 
@@ -1181,6 +1285,25 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
   const contentPayload = retweetedPayload || payload;
   const quotePayload =
     pickVxQuotePayload(contentPayload) || pickVxQuotePayload(payload);
+  const currentTweetId =
+    extractTweetId(pickPayloadTweetId(contentPayload)) ||
+    extractTweetId(pickPayloadTweetId(payload)) ||
+    extractTweetId(tweetId);
+  const replyParentRef =
+    pickReplyParentReference(contentPayload) ||
+    pickReplyParentReference(payload);
+  const rawReplyParentId = replyParentRef
+    ? replyParentRef.id
+      ? extractTweetId(replyParentRef.id)
+      : extractTweetId(pickPayloadTweetId(replyParentRef.payload))
+    : "";
+  const replyParentId =
+    rawReplyParentId && rawReplyParentId !== currentTweetId
+      ? rawReplyParentId
+      : "";
+  const replyParentHandle = replyParentId
+    ? pickReplyContextHandle(contentPayload) || pickReplyContextHandle(payload)
+    : "";
   const replyParentPayloads =
     options.includeReplyParents === false
       ? []
@@ -1250,24 +1373,7 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
     ]) ||
     `https://x.com/i/status/${tweetId}`;
 
-  const replyParents = [];
-  const seenReplyKeys = new Set();
-  replyParentPayloads
-    .map(normalizeReplyParentMeta)
-    .filter(Boolean)
-    .forEach((meta) => {
-      const key = [
-        normalizeHandle(meta.authorHandle, ""),
-        String(meta.authorName || "").trim(),
-        String(meta.text || "").trim(),
-        String(meta.sourceUrl || "").trim(),
-      ].join("|");
-      if (seenReplyKeys.has(key)) {
-        return;
-      }
-      seenReplyKeys.add(key);
-      replyParents.push(meta);
-    });
+  const replyParents = normalizeUniqueReplyParents(replyParentPayloads);
 
   const resolvedMedia = imageUrlsFromContent.length
     ? mediaFromContent
@@ -1325,5 +1431,7 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
     bookmarkCount: formatCountLabel(bookmarkCountRaw),
     quote: normalizeQuoteMeta(quotePayload),
     replyParents,
+    replyParentId,
+    replyParentHandle,
   };
 }

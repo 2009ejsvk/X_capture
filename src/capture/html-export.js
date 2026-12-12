@@ -1,23 +1,23 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=verified-badge-20261213";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=reply-choice-20261213";
 import {
   formatQuoteText,
   getVisiblePostQuote,
-} from "../domain/tweet-model.js?v=verified-badge-20261213";
+} from "../domain/tweet-model.js?v=reply-choice-20261213";
 import {
   getVisibleMediaItems,
   isVideoThumbnailUrl,
   normalizeMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=verified-badge-20261213";
-import { resolveSourceMeta } from "../render/source-meta.js?v=verified-badge-20261213";
-import { tokenizeTextLinks } from "../render/text.js?v=verified-badge-20261213";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=verified-badge-20261213";
-import { renderVerifiedBadgeHtml } from "../render/verified-badge.js?v=verified-badge-20261213";
+} from "../media.js?v=reply-choice-20261213";
+import { resolveSourceMeta } from "../render/source-meta.js?v=reply-choice-20261213";
+import { tokenizeTextLinks } from "../render/text.js?v=reply-choice-20261213";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=reply-choice-20261213";
+import { renderVerifiedBadgeHtml } from "../render/verified-badge.js?v=reply-choice-20261213";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=verified-badge-20261213";
+} from "../utils.js?v=reply-choice-20261213";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
