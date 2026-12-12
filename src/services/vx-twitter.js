@@ -7,13 +7,13 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=mixed-media-export-20261212";
-import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=mixed-media-export-20261212";
+} from "../utils.js?v=community-media-order-20261212";
+import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=community-media-order-20261212";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=mixed-media-export-20261212";
-import { fetchWithTimeout } from "./http.js?v=mixed-media-export-20261212";
+} from "../media.js?v=community-media-order-20261212";
+import { fetchWithTimeout } from "./http.js?v=community-media-order-20261212";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {
@@ -845,6 +845,7 @@ function normalizeReplyParentMeta(payload) {
       translationText: "",
       videoThumbnailOnly: mediaMeta.videoThumbnailOnly,
       videoInsertIndex: mediaMeta.videoInsertIndex,
+      videoThumbnailUrl: mediaMeta.videoThumbnail || "",
     };
   }
 
@@ -1243,6 +1244,8 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
     videoUrls: resolvedVideoUrls,
     videoThumbnailOnly: resolvedMedia.videoThumbnailOnly,
     videoInsertIndex: resolvedVideoInsertIndex,
+    videoThumbnailUrl:
+      resolvedMedia.videoThumbnail || mediaFromPayload.videoThumbnail || "",
     replyCount: formatCountLabel(replyCountRaw),
     retweetCount: formatCountLabel(
       combineRepostCounts(retweetCountRaw, quoteCountRaw),

@@ -385,3 +385,80 @@ test("reordered and individual exports keep each post’s media and omit pending
   assert.doesNotMatch(buildTweetHtmlExport(state, first).html, /second\.mp4/);
   assert.doesNotMatch(buildTweetHtmlExport(state, second).html, /first\.png/);
 });
+
+test("synced community media preserves reordered editor positions and visibility in HTML export", () => {
+  const reorderedMixed = buildTweetHtmlExport({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        mediaLayout: "grid",
+        communityMediaHtml:
+          '<video src="https://i1.ruliweb.com/ori/clip.mp4"></video>',
+        imageDataUrls: [
+          {
+            src: "https://i1.ruliweb.com/ori/clip.mp4",
+            remoteUrl: "https://i1.ruliweb.com/ori/clip.mp4",
+            visible: true,
+            mediaType: "video",
+            source: "community",
+          },
+          { src: "https://pbs.twimg.com/media/photo-a.jpg", visible: true },
+          { src: "https://pbs.twimg.com/media/photo-b.jpg", visible: true },
+        ],
+      }),
+    ],
+  });
+  assert.equal(reorderedMixed.communityMediaCount, 1);
+  assert.match(
+    reorderedMixed.html,
+    /clip\.mp4[\s\S]*photo-a\.jpg[\s\S]*photo-b\.jpg/,
+  );
+
+  const movedAfterPhotos = buildTweetHtmlExport({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        mediaLayout: "vertical",
+        communityMediaHtml: '<img src="https://i1.ruliweb.com/ori/added.png">',
+        imageDataUrls: [
+          { src: "https://pbs.twimg.com/media/photo-a.jpg", visible: true },
+          {
+            src: "https://i1.ruliweb.com/ori/added.png",
+            remoteUrl: "https://i1.ruliweb.com/ori/added.png",
+            visible: true,
+            source: "community",
+          },
+          { src: "https://pbs.twimg.com/media/photo-b.jpg", visible: true },
+        ],
+      }),
+    ],
+  });
+  assert.equal(movedAfterPhotos.communityMediaCount, 1);
+  assert.match(
+    movedAfterPhotos.html,
+    /photo-a\.jpg[\s\S]*added\.png[\s\S]*photo-b\.jpg/,
+  );
+
+  const hiddenVideo = buildTweetHtmlExport({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        communityMediaHtml:
+          '<video src="https://i1.ruliweb.com/ori/hidden.mp4"></video>',
+        imageDataUrls: [
+          {
+            src: "https://i1.ruliweb.com/ori/hidden.mp4",
+            remoteUrl: "https://i1.ruliweb.com/ori/hidden.mp4",
+            visible: false,
+            mediaType: "video",
+            source: "community",
+          },
+          { src: "https://pbs.twimg.com/media/only-photo.jpg", visible: true },
+        ],
+      }),
+    ],
+  });
+  assert.equal(hiddenVideo.communityMediaCount, 0);
+  assert.doesNotMatch(hiddenVideo.html, /hidden\.mp4/);
+  assert.match(hiddenVideo.html, /only-photo\.jpg/);
+});

@@ -1,11 +1,11 @@
 import {
   resolveCaptureScale,
   resolveExportFormat,
-} from "./domain/capture-settings.js?v=mixed-media-export-20261212";
-import { createCaptureFilename } from "./capture/filename.js?v=mixed-media-export-20261212";
+} from "./domain/capture-settings.js?v=community-media-order-20261212";
+import { createCaptureFilename } from "./capture/filename.js?v=community-media-order-20261212";
 
-import { showImageDownloads } from "./capture/batch.js?v=mixed-media-export-20261212";
-import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=mixed-media-export-20261212";
+import { showImageDownloads } from "./capture/batch.js?v=community-media-order-20261212";
+import { downloadZip } from "../vendor/client-zip-2.5.1.js?v=community-media-order-20261212";
 
 let activeDownloadHref = "";
 

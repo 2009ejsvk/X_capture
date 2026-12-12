@@ -2,26 +2,26 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=mixed-media-export-20261212";
+} from "../domain/tweet-model.js?v=community-media-order-20261212";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=mixed-media-export-20261212";
+} from "../media.js?v=community-media-order-20261212";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=mixed-media-export-20261212";
+} from "../utils.js?v=community-media-order-20261212";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=mixed-media-export-20261212";
+} from "../twitter-api.js?v=community-media-order-20261212";
 
 function markVideoThumbnailItems(items, isVideoThumbnailOnly) {
   const list = Array.isArray(items) ? items : [];
@@ -41,19 +41,21 @@ async function normalizeReplyParents(replyParentMetas, options = {}) {
       .slice(0, MAX_REPLY_PARENTS)
       .map(async (meta) => {
         const normalizedMeta = meta && typeof meta === "object" ? meta : {};
-        const [authorProfileImageSrc, dataUrls] = await Promise.all([
-          toDisplayImageSrc(
-            normalizedMeta.authorProfileImageUrl || "",
-            options,
-          ),
-          toDisplayImageSrcs(
-            markVideoThumbnailItems(
-              normalizedMeta.imageUrls,
-              normalizedMeta.videoThumbnailOnly,
+        const [authorProfileImageSrc, videoPosterSrc, dataUrls] =
+          await Promise.all([
+            toDisplayImageSrc(
+              normalizedMeta.authorProfileImageUrl || "",
+              options,
             ),
-            options,
-          ),
-        ]);
+            toDisplayImageSrc(normalizedMeta.videoThumbnailUrl || "", options),
+            toDisplayImageSrcs(
+              markVideoThumbnailItems(
+                normalizedMeta.imageUrls,
+                normalizedMeta.videoThumbnailOnly,
+              ),
+              options,
+            ),
+          ]);
 
         return createReplyParentState({
           ...normalizedMeta,
@@ -61,6 +63,10 @@ async function normalizeReplyParents(replyParentMetas, options = {}) {
           authorProfileImageSrc,
           authorProfileImageRemoteUrl: String(
             normalizedMeta.authorProfileImageUrl || "",
+          ).trim(),
+          videoPosterSrc,
+          videoPosterRemoteUrl: String(
+            normalizedMeta.videoThumbnailUrl || "",
           ).trim(),
           dataUrls,
         });
@@ -114,6 +120,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
   let videoUrls = [];
   let videoThumbnailOnly = false;
   let videoInsertIndex = null;
+  let videoThumbnailUrl = "";
   let profileImageUrl = "";
   let quoteMeta = null;
   let replyParentMetas = [];
@@ -172,6 +179,9 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
       if (Number.isInteger(vxMeta.videoInsertIndex)) {
         videoInsertIndex = vxMeta.videoInsertIndex;
       }
+      if (vxMeta.videoThumbnailUrl) {
+        videoThumbnailUrl = vxMeta.videoThumbnailUrl;
+      }
       if (vxMeta.authorName) {
         patch.authorName = vxMeta.authorName;
       }
@@ -223,6 +233,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     videoInsertIndex = Number.isInteger(fallback.videoInsertIndex)
       ? fallback.videoInsertIndex
       : null;
+    videoThumbnailUrl = fallback.videoThumbnailUrl || "";
     quoteMeta = fallback.quote || null;
     replyParentMetas = Array.isArray(fallback.replyParents)
       ? fallback.replyParents
@@ -230,24 +241,30 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     fallbackStatusMessage = `${formatOembedError(oembedError)} 보조 경로로 불러왔습니다.`;
   }
 
-  const [profileImageSrc, quoteAuthorProfileImageSrc, mainImages, quoteImages] =
-    await Promise.all([
-      toDisplayImageSrc(profileImageUrl, options),
-      toDisplayImageSrc(
-        quoteMeta ? quoteMeta.authorProfileImageUrl : "",
-        options,
-      ),
-      toDisplayImageSrcs(
-        markVideoThumbnailItems(imageUrls, videoThumbnailOnly),
-        options,
-      ),
-      toDisplayImageSrcs(
-        quoteMeta && Array.isArray(quoteMeta.imageUrls)
-          ? quoteMeta.imageUrls
-          : [],
-        options,
-      ),
-    ]);
+  const [
+    profileImageSrc,
+    quoteAuthorProfileImageSrc,
+    videoPosterSrc,
+    mainImages,
+    quoteImages,
+  ] = await Promise.all([
+    toDisplayImageSrc(profileImageUrl, options),
+    toDisplayImageSrc(
+      quoteMeta ? quoteMeta.authorProfileImageUrl : "",
+      options,
+    ),
+    toDisplayImageSrc(videoThumbnailUrl, options),
+    toDisplayImageSrcs(
+      markVideoThumbnailItems(imageUrls, videoThumbnailOnly),
+      options,
+    ),
+    toDisplayImageSrcs(
+      quoteMeta && Array.isArray(quoteMeta.imageUrls)
+        ? quoteMeta.imageUrls
+        : [],
+      options,
+    ),
+  ]);
 
   const replyParents = await normalizeReplyParents(replyParentMetas, options);
 
@@ -257,6 +274,8 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     imageDataUrls: normalizeMediaItems(mainImages),
     videoUrls: Array.isArray(videoUrls) ? videoUrls : [],
     videoInsertIndex,
+    videoPosterSrc,
+    videoPosterRemoteUrl: String(videoThumbnailUrl || "").trim(),
     quoteAuthorName: quoteMeta ? quoteMeta.authorName || "" : "",
     quoteAuthorHandle: quoteMeta ? quoteMeta.authorHandle || "" : "",
     quoteAuthorProfileImageSrc: quoteMeta ? quoteAuthorProfileImageSrc : "",

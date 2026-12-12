@@ -264,6 +264,12 @@ test("media selectors expose per-image remove and reorder actions", () => {
   );
   assert.match(selector, /actions\.onMove/);
   assert.match(selector, /actions\.onRemove/);
+  assert.match(selector, /media-selector-video/);
+
+  assert.match(html, /data-open-media/);
+  assert.match(css, /\.tweet-video-item/);
+  assert.match(css, /body\.is-capturing \.tweet-video/);
+  assert.match(renderer, /syncCommunityMediaToPost/);
 
   assert.equal((renderer.match(/onRemove: \(index\) =>/g) || []).length, 1);
   assert.equal(
@@ -304,7 +310,7 @@ test("every local module import shares one cache-busting token", () => {
   assert.equal(tokens.size, 1, `mixed tokens: ${[...tokens].join(", ")}`);
 
   const [token] = [...tokens];
-  assert.equal(token, "mixed-media-export-20261212");
+  assert.equal(token, "community-media-order-20261212");
   assert.ok(html.includes(`src="./app.js?v=${token}"`));
   assert.ok(html.includes(`href="./styles.css?v=${token}"`));
 });

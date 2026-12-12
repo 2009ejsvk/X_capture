@@ -1,21 +1,22 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=mixed-media-export-20261212";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=community-media-order-20261212";
 import {
   formatQuoteText,
   getVisiblePostQuote,
-} from "../domain/tweet-model.js?v=mixed-media-export-20261212";
+} from "../domain/tweet-model.js?v=community-media-order-20261212";
 import {
   getVisibleMediaItems,
   isVideoThumbnailUrl,
+  normalizeMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=mixed-media-export-20261212";
-import { resolveSourceMeta } from "../render/source-meta.js?v=mixed-media-export-20261212";
-import { tokenizeTextLinks } from "../render/text.js?v=mixed-media-export-20261212";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=mixed-media-export-20261212";
+} from "../media.js?v=community-media-order-20261212";
+import { resolveSourceMeta } from "../render/source-meta.js?v=community-media-order-20261212";
+import { tokenizeTextLinks } from "../render/text.js?v=community-media-order-20261212";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=community-media-order-20261212";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=mixed-media-export-20261212";
+} from "../utils.js?v=community-media-order-20261212";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
@@ -282,8 +283,47 @@ function renderQuoteHtml(state, tracker) {
   return `<div style="border:1px solid ${CARD_BORDER};border-radius:14px;padding:12px 14px;margin-bottom:14px;">${headHtml}${textHtml}${mediaHtml}</div>`;
 }
 
-function renderPostMediaHtml(post, communityMediaItems, tracker) {
+function renderSyncedMediaRuns(mediaItems, layout, tracker) {
+  const hasVideo = mediaItems.some((item) => item.mediaType === "video");
+  const filtered = hasVideo
+    ? mediaItems.filter((item) => !isVideoThumbnailItem(item))
+    : mediaItems;
+  if (!filtered.length) {
+    return "";
+  }
+
+  const parts = [];
+  let imageRun = [];
+  const flushImages = () => {
+    if (!imageRun.length) {
+      return;
+    }
+    parts.push(renderMediaHtml(imageRun, layout, "트윗 이미지", tracker));
+    imageRun = [];
+  };
+
+  for (const item of filtered) {
+    if (item.mediaType === "video") {
+      flushImages();
+      parts.push(renderCommunityMediaHtml([{ type: "video", src: item.src }]));
+    } else {
+      imageRun.push(item);
+    }
+  }
+  flushImages();
+  return parts.join("");
+}
+
+function renderPostMediaHtml(
+  post,
+  communityMediaItems,
+  tracker,
+  hasSyncedCommunity = false,
+) {
   const mediaItems = post.media || [];
+  if (hasSyncedCommunity) {
+    return renderSyncedMediaRuns(mediaItems, post.mediaLayout, tracker);
+  }
   if (!communityMediaItems.length) {
     return renderMediaHtml(
       mediaItems,
@@ -364,6 +404,7 @@ function renderPostBlockHtml(post, options = {}) {
     isContinuation = false,
     quoteHtml = "",
     communityMediaItems = [],
+    hasSyncedCommunity = false,
     bodyFontPx = BODY_FONT_PX.xlarge,
     tracker = null,
     metricsPost = post,
@@ -374,7 +415,12 @@ function renderPostBlockHtml(post, options = {}) {
   const initialSeed = displayName || handle.replace(/^@/, "") || "X";
   const text = String(post.text || "").trim();
   const translation = String(post.translationText || "").trim();
-  const mediaHtml = renderPostMediaHtml(post, communityMediaItems, tracker);
+  const mediaHtml = renderPostMediaHtml(
+    post,
+    communityMediaItems,
+    tracker,
+    hasSyncedCommunity,
+  );
 
   const headHtml = compactHeader
     ? ""
@@ -434,14 +480,22 @@ export function buildTweetHtmlExport(state = {}, target) {
   const isMerged = state.threadLayout === "merged" && posts.length > 1;
   const cardStyle = `border:1px solid ${CARD_BORDER};border-radius:16px;padding:18px 18px 14px;box-sizing:border-box;`;
   const renderPost = (post, options = {}) => {
-    const items = parseCommunityMediaTags(post.communityMediaHtml);
-    communityMediaCount += items.length;
+    const hasSyncedCommunity = normalizeMediaItems(post.imageDataUrls).some(
+      (item) => item.source === "community",
+    );
+    const items = hasSyncedCommunity
+      ? []
+      : parseCommunityMediaTags(post.communityMediaHtml);
+    communityMediaCount += hasSyncedCommunity
+      ? post.media.filter((item) => item.source === "community").length
+      : items.length;
     return renderPostBlockHtml(post, {
       ...options,
       quoteHtml: post.quoteState
         ? renderQuoteHtml(post.quoteState, tracker)
         : "",
       communityMediaItems: items,
+      hasSyncedCommunity,
       bodyFontPx,
       tracker,
     });

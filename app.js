@@ -1,32 +1,32 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=mixed-media-export-20261212";
-import { createCaptureFilename } from "./src/capture/filename.js?v=mixed-media-export-20261212";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=mixed-media-export-20261212";
-import { planTargetPages } from "./src/capture/pages.js?v=mixed-media-export-20261212";
+} from "./src/capture.js?v=community-media-order-20261212";
+import { createCaptureFilename } from "./src/capture/filename.js?v=community-media-order-20261212";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=community-media-order-20261212";
+import { planTargetPages } from "./src/capture/pages.js?v=community-media-order-20261212";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=mixed-media-export-20261212";
-import { getElements } from "./src/app/elements.js?v=mixed-media-export-20261212";
+} from "./src/app/chips.js?v=community-media-order-20261212";
+import { getElements } from "./src/app/elements.js?v=community-media-order-20261212";
 import {
   getTweetUrls,
   loadTweetBatch,
-} from "./src/app/tweet-loader.js?v=mixed-media-export-20261212";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=mixed-media-export-20261212";
+} from "./src/app/tweet-loader.js?v=community-media-order-20261212";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=community-media-order-20261212";
 import {
   createInitialState,
   createPost,
   hasPostEdits,
   restorePostDraft,
-} from "./src/domain/tweet-model.js?v=mixed-media-export-20261212";
+} from "./src/domain/tweet-model.js?v=community-media-order-20261212";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=mixed-media-export-20261212";
-import { createRenderer } from "./src/render.js?v=mixed-media-export-20261212";
+} from "./src/media.js?v=community-media-order-20261212";
+import { createRenderer } from "./src/render.js?v=community-media-order-20261212";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -41,6 +41,11 @@ import { createRenderer } from "./src/render.js?v=mixed-media-export-20261212";
     onPreviewPostHtml: openHtmlPreview,
     onMovePost: moveOrderedPost,
     onEditPost: editCard,
+    onOpenMediaTab: () => {
+      setEditorTab("media");
+      openSheet("editor");
+      elements.editorPanel.scrollTop = 0;
+    },
   });
   const desktopQuery = window.matchMedia("(min-width: 980px)");
   let toastTimer = 0;
@@ -564,6 +569,9 @@ import { createRenderer } from "./src/render.js?v=mixed-media-export-20261212";
   function removeAllImages(target) {
     const post = renderer.getEditingTarget();
     post[target.stateKey] = [];
+    if (target.stateKey === "imageDataUrls") {
+      post.communityMediaHtml = "";
+    }
     if (target.input) {
       target.input.value = "";
     }
@@ -1068,7 +1076,7 @@ import { createRenderer } from "./src/render.js?v=mixed-media-export-20261212";
       }
     });
     elements.captureArea.addEventListener("click", (event) => {
-      if (event.target.closest("a")) {
+      if (event.target.closest("a, video")) {
         return;
       }
       const card = event.target.closest(".tweet-card");

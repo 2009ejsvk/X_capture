@@ -2,13 +2,13 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=mixed-media-export-20261212";
+} from "../utils.js?v=community-media-order-20261212";
 import {
   DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=mixed-media-export-20261212";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=mixed-media-export-20261212";
+} from "../media.js?v=community-media-order-20261212";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=community-media-order-20261212";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
@@ -46,6 +46,8 @@ export function createPost(values = {}) {
     imageDataUrls: [],
     videoUrls: [],
     videoInsertIndex: null,
+    videoPosterSrc: "",
+    videoPosterRemoteUrl: "",
     communityMediaHtml: "",
     ...values,
   };
@@ -94,6 +96,8 @@ export function createReplyParentState(meta = {}) {
     videoInsertIndex: Number.isInteger(meta.videoInsertIndex)
       ? meta.videoInsertIndex
       : null,
+    videoPosterSrc: String(meta.videoPosterSrc || "").trim(),
+    videoPosterRemoteUrl: String(meta.videoPosterRemoteUrl || "").trim(),
   });
 }
 

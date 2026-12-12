@@ -1,13 +1,13 @@
-import { getVisibleMediaSrcs } from "../media.js?v=mixed-media-export-20261212";
+import { getVisibleMediaItems } from "../media.js?v=community-media-order-20261212";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=mixed-media-export-20261212";
-import { createTweetActionItem } from "./action-item.js?v=mixed-media-export-20261212";
-import { populateTweetMedia } from "./media.js?v=mixed-media-export-20261212";
-import { resolveSourceMeta } from "./source-meta.js?v=mixed-media-export-20261212";
-import { renderTextWithLinks } from "./text.js?v=mixed-media-export-20261212";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=mixed-media-export-20261212";
+} from "../utils.js?v=community-media-order-20261212";
+import { createTweetActionItem } from "./action-item.js?v=community-media-order-20261212";
+import { populateTweetMedia } from "./media.js?v=community-media-order-20261212";
+import { resolveSourceMeta } from "./source-meta.js?v=community-media-order-20261212";
+import { renderTextWithLinks } from "./text.js?v=community-media-order-20261212";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=community-media-order-20261212";
 
 export function createTweetCard(item) {
   const authorName = String(item.authorName || "").trim();
@@ -19,7 +19,7 @@ export function createTweetCard(item) {
     .replace(/\r\n/g, "\n")
     .trim();
   const avatarSrc = String(item.profileImageSrc || "").trim();
-  const media = getVisibleMediaSrcs(item.imageDataUrls);
+  const media = getVisibleMediaItems(item.imageDataUrls);
   const tweetDate = String((item && item.tweetDate) || "").trim() || "날짜";
   const replyCount = String((item && item.replyCount) || "").trim() || "0";
   const retweetCount = String((item && item.retweetCount) || "").trim() || "0";

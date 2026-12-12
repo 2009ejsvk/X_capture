@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./services/http.js?v=mixed-media-export-20261212";
+import { fetchWithTimeout } from "./services/http.js?v=community-media-order-20261212";
 
 const imageSourceCache = new Map();
 const displayToRemoteUrl = new Map();
@@ -37,11 +37,17 @@ export function normalizeMediaItems(items) {
       }
 
       const remoteUrl = String(item.remoteUrl || "").trim();
+      const posterSrc = String(item.posterSrc || "").trim();
+      const posterRemoteUrl = String(item.posterRemoteUrl || "").trim();
       return {
         src,
         visible: item.visible !== false,
         ...(remoteUrl ? { remoteUrl } : {}),
         ...(item.isVideoThumbnail ? { isVideoThumbnail: true } : {}),
+        ...(item.mediaType === "video" ? { mediaType: "video" } : {}),
+        ...(item.source === "community" ? { source: "community" } : {}),
+        ...(posterSrc ? { posterSrc } : {}),
+        ...(posterRemoteUrl ? { posterRemoteUrl } : {}),
       };
     })
     .filter((item) => {
@@ -67,6 +73,102 @@ export function getVisibleMediaSrcs(items) {
 
 export function getVisibleMediaItems(items) {
   return normalizeMediaItems(items).filter((item) => item.visible);
+}
+
+function isFallbackVideoThumbnail(item) {
+  return Boolean(
+    item &&
+    (item.isVideoThumbnail === true ||
+      isVideoThumbnailUrl(item.remoteUrl || item.src)),
+  );
+}
+
+export function syncCommunityMediaToPost(post, parsedItems) {
+  if (!post || typeof post !== "object") {
+    return false;
+  }
+
+  const parsed =
+    Array.isArray(parsedItems) && parsedItems.length ? parsedItems[0] : null;
+  const current = normalizeMediaItems(post.imageDataUrls);
+  const existingIndex = current.findIndex(
+    (item) => item.source === "community",
+  );
+  const existing = existingIndex !== -1 ? current[existingIndex] : null;
+
+  if (!parsed) {
+    if (!existing) {
+      return false;
+    }
+    const remaining = current.filter((_, index) => index !== existingIndex);
+    if (
+      existing.mediaType === "video" &&
+      existing.posterSrc &&
+      remaining.length === 0
+    ) {
+      remaining.push({
+        src: existing.posterSrc,
+        ...(existing.posterRemoteUrl
+          ? { remoteUrl: existing.posterRemoteUrl }
+          : {}),
+        visible: true,
+        isVideoThumbnail: true,
+      });
+    }
+    post.imageDataUrls = normalizeMediaItems(remaining);
+    return true;
+  }
+
+  const fallbackThumb = current.find(isFallbackVideoThumbnail);
+  const isVideo = parsed.type === "video";
+  const posterSrc = isVideo
+    ? existing?.posterSrc || fallbackThumb?.src || post.videoPosterSrc || ""
+    : "";
+  const posterRemoteUrl = isVideo
+    ? existing?.posterRemoteUrl ||
+      fallbackThumb?.remoteUrl ||
+      (fallbackThumb && /^https?:\/\//i.test(fallbackThumb.src)
+        ? fallbackThumb.src
+        : "") ||
+      post.videoPosterRemoteUrl ||
+      ""
+    : "";
+
+  const nextItem = {
+    src: parsed.src,
+    remoteUrl: parsed.src,
+    visible: existing ? existing.visible : true,
+    source: "community",
+    ...(isVideo ? { mediaType: "video" } : {}),
+    ...(posterSrc ? { posterSrc } : {}),
+    ...(posterRemoteUrl ? { posterRemoteUrl } : {}),
+  };
+
+  if (existingIndex !== -1) {
+    const next = current.map((item, index) =>
+      index === existingIndex ? nextItem : item,
+    );
+    post.imageDataUrls = normalizeMediaItems(
+      isVideo ? next.filter((item) => !isFallbackVideoThumbnail(item)) : next,
+    );
+    return true;
+  }
+
+  if (isVideo) {
+    const thumbIndex = current.findIndex(isFallbackVideoThumbnail);
+    const filtered = current.filter((item) => !isFallbackVideoThumbnail(item));
+    const insertAt = Number.isInteger(post.videoInsertIndex)
+      ? Math.min(Math.max(post.videoInsertIndex, 0), filtered.length)
+      : thumbIndex !== -1
+        ? thumbIndex
+        : 0;
+    filtered.splice(insertAt, 0, nextItem);
+    post.imageDataUrls = normalizeMediaItems(filtered);
+    return true;
+  }
+
+  post.imageDataUrls = normalizeMediaItems([nextItem, ...current]);
+  return true;
 }
 
 async function dataUrlFromRemoteImage(imageUrl, options = {}) {

@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=mixed-media-export-20261212";
+import { normalizeMediaItems } from "../media.js?v=community-media-order-20261212";
 
 export function createMediaSelector(
   titleText,
@@ -35,16 +35,47 @@ export function createMediaSelector(
   };
 
   normalizedMedia.forEach((item, index) => {
+    const isCommunity = item.source === "community";
+    const isVideo = item.mediaType === "video";
     const entry = document.createElement("div");
-    entry.className = "media-selector-item";
+    entry.className = isCommunity
+      ? "media-selector-item is-community"
+      : "media-selector-item";
 
-    const thumb = document.createElement("img");
-    thumb.className = "media-selector-thumb";
-    thumb.alt = `${titleText} ${index + 1}`;
-    thumb.loading = "lazy";
-    thumb.referrerPolicy = "no-referrer";
-    thumb.crossOrigin = "anonymous";
-    thumb.src = item.src;
+    const mediaWrap = document.createElement("div");
+    mediaWrap.className = "media-selector-media";
+
+    if (isVideo) {
+      const thumb = document.createElement("video");
+      thumb.className = "media-selector-thumb media-selector-video";
+      thumb.muted = true;
+      thumb.playsInline = true;
+      thumb.preload = "metadata";
+      thumb.setAttribute("referrerpolicy", "no-referrer");
+      if (item.posterSrc) {
+        thumb.poster = item.posterSrc;
+      }
+      thumb.src = item.src;
+      mediaWrap.appendChild(thumb);
+    } else {
+      const thumb = document.createElement("img");
+      thumb.className = "media-selector-thumb";
+      thumb.alt = `${titleText} ${index + 1}`;
+      thumb.loading = "lazy";
+      thumb.referrerPolicy = "no-referrer";
+      if (!isCommunity) {
+        thumb.crossOrigin = "anonymous";
+      }
+      thumb.src = item.src;
+      mediaWrap.appendChild(thumb);
+    }
+
+    if (isCommunity) {
+      const badge = document.createElement("span");
+      badge.className = "media-selector-badge";
+      badge.textContent = isVideo ? "루리웹 영상" : "루리웹 이미지";
+      mediaWrap.appendChild(badge);
+    }
 
     const label = document.createElement("label");
     label.className = "media-selector-check";
@@ -57,11 +88,15 @@ export function createMediaSelector(
     });
 
     const text = document.createElement("span");
-    text.textContent = `이미지 ${index + 1}`;
+    text.textContent = isCommunity
+      ? isVideo
+        ? "루리웹 영상"
+        : "루리웹 이미지"
+      : `이미지 ${index + 1}`;
 
     label.appendChild(checkbox);
     label.appendChild(text);
-    entry.appendChild(thumb);
+    entry.appendChild(mediaWrap);
     entry.appendChild(label);
 
     if (actions.onMove || actions.onRemove) {

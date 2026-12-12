@@ -31,7 +31,10 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/complete/WantedSansVariable.css"
     />
-    <link rel="stylesheet" href="./styles.css?v=mixed-media-export-20261212" />
+    <link
+      rel="stylesheet"
+      href="./styles.css?v=community-media-order-20261212"
+    />
   </head>
   <body>
     <main class="app-shell">
@@ -955,8 +958,8 @@
           </summary>
           <div class="editor-subsection-content community-media-content">
             <p class="settings-hint">
-              루리웹 글쓰기에서 HTML을 붙여넣으면 첫 번째 영상 또는 이미지가
-              적용됩니다. 영상은 기존 첨부 사진과 함께 표시됩니다.
+              루리웹 글쓰기에서 HTML을 붙여넣으면 미리보기와 이미지 탭에 함께
+              표시되며, 이미지 탭에서 순서를 바꿀 수 있습니다.
             </p>
             <textarea
               aria-label="이 글의 루리웹 HTML"
@@ -977,6 +980,13 @@
                 type="button"
               >
                 미리보기
+              </button>
+              <button
+                class="btn btn-ghost btn-small hidden"
+                data-open-media
+                type="button"
+              >
+                순서 바꾸기
               </button>
               <button
                 class="btn btn-ghost btn-small"
@@ -1075,6 +1085,9 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=mixed-media-export-20261212"></script>
+    <script
+      type="module"
+      src="./app.js?v=community-media-order-20261212"
+    ></script>
   </body>
 </html>

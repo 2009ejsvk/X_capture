@@ -719,13 +719,35 @@ details[open] > summary::after {
   border-radius: 10px;
   border: 1px solid var(--line);
 }
+.media-selector-item.is-community {
+  border-color: #10b98155;
+  background: #10b9810c;
+}
+.media-selector-media {
+  position: relative;
+}
 .media-selector-thumb {
   width: 100%;
   aspect-ratio: 4/3;
   object-fit: cover;
   border-radius: 6px;
+  display: block;
+  background: #000;
 }
-.media-selector-item:has(input:not(:checked)) img {
+.media-selector-badge {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #d8fff0;
+  background: rgba(9, 11, 15, 0.82);
+  border: 1px solid #10b98166;
+  pointer-events: none;
+}
+.media-selector-item:has(input:not(:checked)) :is(img, video) {
   opacity: 0.45;
 }
 .media-selector-actions,
@@ -1532,6 +1554,48 @@ details[open] > summary::after {
   width: calc(var(--media-row-height) * var(--media-ratio));
 }
 
+.tweet-video-item {
+  position: relative;
+  width: 100%;
+  background: #000;
+}
+.tweet-video {
+  width: 100%;
+  max-height: 460px;
+  display: block;
+  background: #000;
+}
+.tweet-video-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d8fff0;
+  background: rgba(9, 11, 15, 0.78);
+  border: 1px solid #10b98166;
+  pointer-events: none;
+}
+.tweet-video-poster {
+  display: none;
+  width: 100%;
+  height: auto;
+}
+:is(.tweet-media, .quote-media):is([data-layout="grid"], [data-layout="five"])
+  .tweet-video-item {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+.tweet-media[data-has-video="true"][data-layout="row"] {
+  flex-wrap: wrap;
+}
+.tweet-media[data-has-video="true"][data-layout="row"] .tweet-video-item {
+  flex: 0 0 100%;
+  width: 100%;
+}
+
 .quote-image {
   border: 1px solid var(--line-soft);
   border-radius: 10px;
@@ -1544,6 +1608,16 @@ details[open] > summary::after {
 body.is-capturing .tweet-card {
   outline: none;
   box-shadow: none;
+}
+body.is-capturing .tweet-video,
+body.is-capturing .tweet-video-badge {
+  display: none;
+}
+body.is-capturing .tweet-video-poster {
+  display: block;
+}
+body.is-capturing .tweet-video-item[data-no-poster="true"] {
+  display: none;
 }
 body.is-capturing,
 body.is-capturing :is(.app-shell, .workspace, .preview-panel, .preview-stage) {

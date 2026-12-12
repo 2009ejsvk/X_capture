@@ -1,7 +1,7 @@
 import {
   normalizeHandle,
   toDisplayText,
-} from "./utils.js?v=mixed-media-export-20261212";
+} from "./utils.js?v=community-media-order-20261212";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -11,24 +11,27 @@ import {
   normalizeCaptureOutlineColor,
   normalizeCaptureOutlineWidth,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=mixed-media-export-20261212";
+} from "./domain/capture-settings.js?v=community-media-order-20261212";
 import {
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=mixed-media-export-20261212";
+  syncCommunityMediaToPost,
+} from "./media.js?v=community-media-order-20261212";
 import {
   formatQuoteText,
   getVisiblePostQuote,
   hasQuoteContent,
-} from "./domain/tweet-model.js?v=mixed-media-export-20261212";
-import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=mixed-media-export-20261212";
-import { createMediaSelector } from "./render/media-selector.js?v=mixed-media-export-20261212";
-import { populateTweetMedia } from "./render/media.js?v=mixed-media-export-20261212";
-import { createTweetCard } from "./render/tweet-card.js?v=mixed-media-export-20261212";
-import { renderTextWithLinks } from "./render/text.js?v=mixed-media-export-20261212";
+} from "./domain/tweet-model.js?v=community-media-order-20261212";
+import { parseCommunityMediaTags } from "./capture/html-export.js?v=community-media-order-20261212";
+import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=community-media-order-20261212";
+import { createMediaSelector } from "./render/media-selector.js?v=community-media-order-20261212";
+import { populateTweetMedia } from "./render/media.js?v=community-media-order-20261212";
+import { createTweetCard } from "./render/tweet-card.js?v=community-media-order-20261212";
+import { renderTextWithLinks } from "./render/text.js?v=community-media-order-20261212";
 
 export function createRenderer(elements, state, options) {
   let selectedPost = null;
+  let communityEditorRefresh = null;
 
   function getEditingTarget() {
     if (state.posts.includes(selectedPost)) {
@@ -67,7 +70,25 @@ export function createRenderer(elements, state, options) {
         },
         onRemove: (index) => {
           const items = normalizeMediaItems(post[key]);
-          items.splice(index, 1);
+          const [removed] = items.splice(index, 1);
+          if (key === "imageDataUrls" && removed?.source === "community") {
+            post.communityMediaHtml = "";
+            if (
+              removed.mediaType === "video" &&
+              removed.posterSrc &&
+              items.length === 0
+            ) {
+              items.push({
+                src: removed.posterSrc,
+                ...(removed.posterRemoteUrl
+                  ? { remoteUrl: removed.posterRemoteUrl }
+                  : {}),
+                visible: true,
+                isVideoThumbnail: true,
+              });
+            }
+            communityEditorRefresh?.();
+          }
           update(items, true);
         },
       },
@@ -226,8 +247,25 @@ export function createRenderer(elements, state, options) {
     renderPostList();
   }
 
+  function syncPostCommunityMedia(post) {
+    if (
+      post &&
+      !post.pendingUrl &&
+      post.communityMediaHtml &&
+      !normalizeMediaItems(post.imageDataUrls).some(
+        (item) => item.source === "community",
+      )
+    ) {
+      syncCommunityMediaToPost(
+        post,
+        parseCommunityMediaTags(post.communityMediaHtml),
+      );
+    }
+  }
+
   function applyStateToInputs() {
     const post = getEditingTarget();
+    syncPostCommunityMedia(post);
     elements.showAllQuotesToggle.checked = state.showAllQuotes !== false;
     elements.threadLayout.value = state.threadLayout;
 
@@ -280,14 +318,29 @@ export function createRenderer(elements, state, options) {
       elements.quoteImageSelector,
       "인용글 이미지 선택",
     );
-    const { container } = createCommunityMediaEditor(
+    const communityEditor = createCommunityMediaEditor(
       elements.communityMediaTemplate,
       post,
-      options.onStateChange,
+      () => {
+        syncCommunityMediaToPost(
+          post,
+          parseCommunityMediaTags(post.communityMediaHtml),
+        );
+        applyMediaSelector(
+          post,
+          "imageDataUrls",
+          elements.imageSelector,
+          "첨부 이미지 선택",
+        );
+        renderPreview();
+        options.onStateChange();
+      },
       () => options.onCopyPostHtml(post),
       () => options.onPreviewPostHtml(post),
+      () => options.onOpenMediaTab?.(),
     );
-    elements.postCommunityMedia.replaceChildren(container);
+    communityEditorRefresh = communityEditor.refresh;
+    elements.postCommunityMedia.replaceChildren(communityEditor.container);
   }
 
   function createQuoteCard(post) {
@@ -333,6 +386,7 @@ export function createRenderer(elements, state, options) {
   }
 
   function renderPreview() {
+    state.posts.forEach(syncPostCommunityMedia);
     updateEditorSummary();
     const area = elements.captureArea;
     area.dataset.stylePreset = normalizeStylePreset(state.stylePreset);

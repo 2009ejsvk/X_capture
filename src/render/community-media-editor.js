@@ -1,4 +1,4 @@
-import { parseCommunityMediaTags } from "../capture/html-export.js?v=mixed-media-export-20261212";
+import { parseCommunityMediaTags } from "../capture/html-export.js?v=community-media-order-20261212";
 
 export function createCommunityMediaEditor(
   template,
@@ -6,11 +6,13 @@ export function createCommunityMediaEditor(
   onChange,
   onCopy,
   onPreview,
+  onOpenMedia,
 ) {
   const container = template.content.firstElementChild.cloneNode(true);
   const input = container.querySelector("textarea");
   const badge = container.querySelector("[data-media-badge]");
   const clear = container.querySelector("[data-clear-media]");
+  const openMedia = container.querySelector("[data-open-media]");
 
   function refresh() {
     input.value = post.communityMediaHtml || "";
@@ -20,6 +22,9 @@ export function createCommunityMediaEditor(
   function updateFeedback() {
     const [media] = parseCommunityMediaTags(input.value);
     clear.disabled = !input.value;
+    if (openMedia) {
+      openMedia.classList.toggle("hidden", !media || !onOpenMedia);
+    }
     badge.textContent = media
       ? media.type === "video"
         ? "영상 인식됨"
@@ -45,6 +50,9 @@ export function createCommunityMediaEditor(
   container
     .querySelector("[data-preview-post]")
     .addEventListener("click", onPreview);
+  if (openMedia && onOpenMedia) {
+    openMedia.addEventListener("click", onOpenMedia);
+  }
   badge.setAttribute("aria-live", "polite");
   refresh();
   return { container, refresh };
