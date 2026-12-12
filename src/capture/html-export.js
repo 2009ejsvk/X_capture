@@ -1,20 +1,20 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=quote-controls-20261210";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=studio-redesign-20261212";
 import {
   formatQuoteText,
   getVisiblePostQuote,
-} from "../domain/tweet-model.js?v=quote-controls-20261210";
+} from "../domain/tweet-model.js?v=studio-redesign-20261212";
 import {
   getVisibleMediaItems,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=quote-controls-20261210";
-import { resolveSourceMeta } from "../render/source-meta.js?v=quote-controls-20261210";
-import { tokenizeTextLinks } from "../render/text.js?v=quote-controls-20261210";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=quote-controls-20261210";
+} from "../media.js?v=studio-redesign-20261212";
+import { resolveSourceMeta } from "../render/source-meta.js?v=studio-redesign-20261212";
+import { tokenizeTextLinks } from "../render/text.js?v=studio-redesign-20261212";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=studio-redesign-20261212";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=quote-controls-20261210";
+} from "../utils.js?v=studio-redesign-20261212";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";

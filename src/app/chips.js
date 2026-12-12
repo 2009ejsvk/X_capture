@@ -45,14 +45,17 @@ export function enhanceSelectAsChips(select, options = {}) {
       sample.textContent = "가나다 Aa";
       const name = document.createElement("span");
       name.className = "font-chip-name";
-      name.textContent = shortLabel(option.textContent);
+      name.textContent = option.dataset.label || shortLabel(option.textContent);
       chip.title = option.textContent.trim();
       chip.appendChild(sample);
       chip.appendChild(name);
     } else {
       chip.textContent = options.short
-        ? shortLabel(option.textContent)
+        ? option.value === "0"
+          ? "없음"
+          : option.value + "px"
         : option.textContent.trim();
+      if (options.short) chip.title = option.textContent.trim();
     }
 
     chip.addEventListener("click", () => {

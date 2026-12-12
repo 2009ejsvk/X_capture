@@ -66,7 +66,7 @@ test("buildTweetHtmlSnippet generates inline-styled div card without table or st
   );
 });
 
-test("buildTweetHtmlSnippet renders quote card and respects preview text mode", () => {
+test("HTML hides quotes by default and respects preview text mode when enabled", () => {
   const longText = "가".repeat(200);
   const state = {
     ...createInitialState(),
@@ -81,7 +81,15 @@ test("buildTweetHtmlSnippet renders quote card and respects preview text mode", 
     ],
   };
 
-  const html = buildTweetHtmlSnippet(state);
+  assert.doesNotMatch(
+    buildTweetHtmlSnippet(state),
+    /원문 작성자|@quoted|가가가/,
+  );
+  assert.doesNotMatch(
+    buildTweetHtmlExport(state, state.posts[0]).html,
+    /@quoted/,
+  );
+  const html = buildTweetHtmlSnippet({ ...state, showAllQuotes: true });
 
   assert.match(html, /원문 작성자/);
   assert.match(html, /@quoted/);
@@ -99,7 +107,11 @@ test("global quote visibility temporarily overrides each post for whole and indi
     quoteText: "두 번째 글 인용",
     showQuote: false,
   });
-  const state = { ...createInitialState(), posts: [first, second] };
+  const state = {
+    ...createInitialState(),
+    showAllQuotes: true,
+    posts: [first, second],
+  };
   assert.match(buildTweetHtmlSnippet(state), /첫 글 인용/);
   assert.doesNotMatch(
     buildTweetHtmlExport(state, second).html,
@@ -254,6 +266,7 @@ test("reordered and individual exports keep each post’s media and omit pending
   const state = {
     ...createInitialState(),
     threadLayout: "merged",
+    showAllQuotes: true,
     posts: [
       second,
       { pendingUrl: "https://x.com/pending/status/1234567" },

@@ -1,32 +1,32 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=quote-controls-20261210";
-import { createCaptureFilename } from "./src/capture/filename.js?v=quote-controls-20261210";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=quote-controls-20261210";
-import { planTargetPages } from "./src/capture/pages.js?v=quote-controls-20261210";
+} from "./src/capture.js?v=studio-redesign-20261212";
+import { createCaptureFilename } from "./src/capture/filename.js?v=studio-redesign-20261212";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=studio-redesign-20261212";
+import { planTargetPages } from "./src/capture/pages.js?v=studio-redesign-20261212";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=quote-controls-20261210";
-import { getElements } from "./src/app/elements.js?v=quote-controls-20261210";
+} from "./src/app/chips.js?v=studio-redesign-20261212";
+import { getElements } from "./src/app/elements.js?v=studio-redesign-20261212";
 import {
   getTweetUrls,
   loadTweetBatch,
-} from "./src/app/tweet-loader.js?v=quote-controls-20261210";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=quote-controls-20261210";
+} from "./src/app/tweet-loader.js?v=studio-redesign-20261212";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=studio-redesign-20261212";
 import {
   createInitialState,
   createPost,
   hasPostEdits,
   restorePostDraft,
-} from "./src/domain/tweet-model.js?v=quote-controls-20261210";
+} from "./src/domain/tweet-model.js?v=studio-redesign-20261212";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=quote-controls-20261210";
-import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
+} from "./src/media.js?v=studio-redesign-20261212";
+import { createRenderer } from "./src/render.js?v=studio-redesign-20261212";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";
@@ -61,13 +61,17 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     const retryCount = getPendingPosts().length;
     const postCount = state.posts.length - retryCount;
     elements.openThreadBtn.classList.toggle("hidden", state.posts.length < 2);
-    elements.openThreadBtn.textContent = `글 목록 ${postCount}`;
+    const countLabel = `${postCount}개 글`;
+    if (elements.postCountBadge.textContent !== countLabel) {
+      elements.postCountBadge.textContent = countLabel;
+    }
+    elements.openThreadBtn.textContent = `목록 ${postCount}`;
     elements.fetchBtn.textContent = hasWorkingPost() ? "링크 추가" : "불러오기";
     elements.retryPostsBtn.classList.toggle("hidden", !retryCount);
     elements.retryPostsBtn.textContent = `실패한 링크 다시 시도 (${retryCount})`;
     const videoCount = getVideoDownloads().length;
     elements.downloadVideoBtn.classList.toggle("hidden", videoCount === 0);
-    elements.downloadVideoBtn.textContent =
+    elements.downloadVideoBtn.querySelector("span").textContent =
       videoCount > 1 ? `영상 저장 (${videoCount})` : "영상 저장";
   }
   let activeFetchController = null;
@@ -79,15 +83,30 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
   let draftRestored = false;
   let htmlPreviewResult = null;
 
+  const tabs = {
+    post: [elements.editorPostTab, elements.postEditorSection, "글 편집"],
+    media: [
+      elements.editorMediaTab,
+      elements.mediaEditorSection,
+      "이미지 편집",
+    ],
+    list: [elements.editorListTab, elements.postListSection, "글 목록"],
+    style: [
+      elements.editorStyleTab,
+      elements.styleEditorSection,
+      "스타일 · 저장 설정",
+    ],
+  };
+
   function setEditorTab(nextTab) {
-    const tabs = {
-      post: [elements.editorPostTab, elements.postEditorSection],
-      media: [elements.editorMediaTab, elements.mediaEditorSection],
-      list: [elements.editorListTab, elements.postListSection],
-    };
+    const previousTab = activeEditorTab;
     const requestedTab = tabs[nextTab];
     activeEditorTab =
       requestedTab && !requestedTab[0].disabled ? nextTab : "post";
+
+    elements.editorSheetTitle.textContent = tabs[activeEditorTab][2];
+    if (previousTab !== activeEditorTab) elements.editorStack.scrollTop = 0;
+    if (activeEditorTab === "list") renderer.renderPostList();
 
     Object.entries(tabs).forEach(([tabName, [button, panel]]) => {
       const isActive = tabName === activeEditorTab;
@@ -126,54 +145,63 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     toastTimer = window.setTimeout(() => setStatus(""), duration);
   }
 
+  let sheetOpener = null;
+
+  function setWorkspaceInert(inert) {
+    elements.studioHeader.inert = inert;
+    elements.previewPanel.inert = inert;
+    elements.actionDock.inert = inert;
+  }
+
   function openSheet(name) {
-    if (previewExpanded) {
-      setPreviewExpanded(false);
-    }
-    if (name === "settings") {
-      elements.captureSettingsSection.open = true;
-    }
-
-    if (desktopQuery.matches) {
-      const panel =
-        name === "settings" ? elements.settingsPanel : elements.editorPanel;
-      const { top } = panel.getBoundingClientRect();
-      if (top < 0 || top > window.innerHeight - 120) {
-        panel.scrollIntoView({ block: "start" });
-      }
-      return;
-    }
-
+    if (previewExpanded) setPreviewExpanded(false);
+    if (desktopQuery.matches || document.body.dataset.sheet) return;
+    sheetOpener = document.activeElement;
     document.body.dataset.sheet = name;
+    elements.editorPanel.setAttribute("role", "dialog");
+    elements.editorPanel.setAttribute("aria-modal", "true");
+    setWorkspaceInert(true);
+    tabs[activeEditorTab][0].focus({ preventScroll: true });
   }
 
   function closeSheet() {
+    if (!document.body.dataset.sheet) return;
     delete document.body.dataset.sheet;
+    elements.editorPanel.removeAttribute("role");
+    elements.editorPanel.removeAttribute("aria-modal");
+    setWorkspaceInert(false);
+    if (!desktopQuery.matches) {
+      const trigger =
+        sheetOpener?.isConnected && sheetOpener !== document.body
+          ? sheetOpener
+          : elements.openEditorBtn;
+      trigger.focus({ preventScroll: true });
+    }
+    sheetOpener = null;
   }
 
   function scrollEditedCardIntoView() {
     window.requestAnimationFrame(() => {
       const card = elements.captureArea.querySelector(".tweet-card.is-editing");
       if (card) {
-        scrollWithin(
-          elements.previewPanel,
-          card,
-          document.body.dataset.sheet ? elements.editorPanel.clientHeight : 0,
-        );
+        const stage = elements.previewStage;
+        const inset = document.body.dataset.sheet
+          ? Math.max(
+              0,
+              stage.getBoundingClientRect().bottom -
+                elements.editorPanel.offsetTop,
+            )
+          : 0;
+        scrollWithin(stage, card, inset);
       }
     });
   }
 
   function scrollWithin(panel, element, bottomInset = 0) {
     const { top, bottom } = element.getBoundingClientRect();
-    const panelTop = panel.getBoundingClientRect().top;
-    const heading = panel.querySelector(".panel-heading, .sheet-header");
-    const topInset =
-      heading && getComputedStyle(heading).position === "sticky"
-        ? heading.getBoundingClientRect().height
-        : 0;
-    const visibleTop = panelTop + topInset;
-    const visibleBottom = panelTop + panel.clientHeight - bottomInset;
+    const visibleTop = panel.getBoundingClientRect().top + 6;
+    const visibleBottom =
+      panel.getBoundingClientRect().bottom - bottomInset - 6;
     if (top < visibleTop) {
       panel.scrollTop += top - visibleTop;
     } else if (bottom > visibleBottom) {
@@ -192,11 +220,14 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     setEditorTab("post");
     renderPreview();
     openSheet("editor");
-    elements.editorPanel.scrollTop = 0;
-    if (!desktopQuery.matches) {
-      scrollEditedCardIntoView();
-    }
+    elements.editorStack.scrollTop = 0;
+    scrollEditedCardIntoView();
     scheduleDraftSave();
+  }
+
+  function switchPost(direction) {
+    const posts = state.posts.filter((post) => !post.pendingUrl);
+    editCard(posts[posts.indexOf(renderer.getEditingTarget()) + direction]);
   }
 
   function syncFromEditors(event) {
@@ -362,7 +393,6 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     }
     const byUrl = new Map(loaded.map((result) => [result.url, result]));
     const keepBlank = hasWorkingPost();
-    const previousCount = state.posts.filter((post) => !post.pendingUrl).length;
     state.posts = state.posts.flatMap((post) => {
       if (!post.pendingUrl) {
         return keepBlank ? [post] : [];
@@ -377,13 +407,6 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
         createPost({ ...values, inputUrl: result.url }),
       ];
     });
-    if (
-      previousCount === 1 &&
-      state.posts.length > 1 &&
-      loaded.some((result) => !result.includeReplyParents)
-    ) {
-      state.threadLayout = "merged";
-    }
   }
 
   async function fetchPostLinks(retrying = false) {
@@ -691,8 +714,10 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     if (from < 0 || next < 0 || next >= state.posts.length) {
       return;
     }
+    const active = renderer.getEditingTarget();
     state.posts.splice(from, 1);
     state.posts.splice(next, 0, post);
+    renderer.setEditingTarget(active);
     renderer.updatePostNavigation();
     renderPreview();
     scheduleDraftSave();
@@ -702,7 +727,7 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
       row?.querySelector("[data-move-post]:enabled");
     button?.focus({ preventScroll: true });
     if (row) {
-      scrollWithin(elements.editorPanel, row.firstElementChild);
+      scrollWithin(elements.editorStack, row);
     }
   }
 
@@ -785,7 +810,7 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
   }
 
   function closeSaveChoice() {
-    elements.saveChoice.classList.add("hidden");
+    elements.saveChoice.close();
   }
 
   function getSplitPages() {
@@ -797,7 +822,11 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
 
   // 글이 여러 개이거나 너무 길면 어떻게 나눠 받을지 먼저 묻는다.
   async function onCapture() {
-    if (isCapturing) {
+    if (
+      isCapturing ||
+      elements.captureBtn.disabled ||
+      elements.saveChoice.open
+    ) {
       return;
     }
     // 미리보기 이미지는 늦게 불러오므로, 다 불러온 뒤에 길이를 재야 한다.
@@ -814,10 +843,17 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
       setStatus("저장할 글이 표시되어 있지 않습니다.", "error");
       return;
     }
-    const canSaveEach = state.threadLayout !== "merged" && cards.length > 1;
+    const canSaveEach = state.threadLayout === "separate" && cards.length > 1;
     const splitPages = getSplitPages();
     const canSplit = splitPages.length > 1;
 
+    for (const [button, primary] of [
+      [elements.saveEachBtn, canSaveEach],
+      [elements.saveOneBtn, !canSaveEach],
+    ]) {
+      button.classList.toggle("btn-accent", primary);
+      button.classList.toggle("btn-ghost", !primary);
+    }
     if (!canSaveEach && !canSplit) {
       return runCapture([elements.captureArea]);
     }
@@ -827,8 +863,8 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     elements.saveSplitBtn.textContent = `길이에 맞춰 나눠 저장 (${splitPages.length}장)`;
     elements.saveSplitBtn.classList.toggle("hidden", !canSplit);
     elements.saveChoiceHint.classList.toggle("hidden", !canSplit);
-    elements.saveChoice.classList.remove("hidden");
-    elements.saveOneBtn.focus();
+    elements.saveChoice.showModal();
+    (canSaveEach ? elements.saveEachBtn : elements.saveOneBtn).focus();
   }
 
   function saveSingleCard(post) {
@@ -887,9 +923,9 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
   function setPreviewExpanded(nextExpanded) {
     previewExpanded = nextExpanded;
     document.body.classList.toggle("is-preview-expanded", previewExpanded);
-    elements.previewFocusBtn.textContent = previewExpanded
+    elements.previewFocusBtn.querySelector("span").textContent = previewExpanded
       ? "편집으로 돌아가기"
-      : "미리보기 확대";
+      : "확대";
     elements.previewFocusBtn.setAttribute(
       "aria-pressed",
       String(previewExpanded),
@@ -941,6 +977,13 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     elements.threadLayout.addEventListener("change", syncFromEditors);
     elements.showImagesToggle.addEventListener("change", syncFromEditors);
     elements.showAllQuotesToggle.addEventListener("change", syncFromEditors);
+    elements.enableAllQuotesBtn.addEventListener("click", () => {
+      elements.showAllQuotesToggle.checked = true;
+      elements.showAllQuotesToggle.dispatchEvent(new Event("change"));
+      elements.quoteText.focus();
+    });
+    elements.prevPostBtn.addEventListener("click", () => switchPost(-1));
+    elements.nextPostBtn.addEventListener("click", () => switchPost(1));
     elements.showQuoteToggle.addEventListener("change", syncFromEditors);
     elements.showQuoteMediaToggle.addEventListener("change", syncFromEditors);
     elements.quoteTextMode.addEventListener("change", syncFromEditors);
@@ -1012,6 +1055,18 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     elements.resetBtn.addEventListener("click", resetEditors);
 
     // 미리보기의 글을 누르면 그 글의 편집 창이 열린다.
+    elements.captureArea.addEventListener("keydown", (event) => {
+      if (
+        event.target.matches(".tweet-card") &&
+        ["Enter", " "].includes(event.key) &&
+        !event.ctrlKey &&
+        !event.metaKey
+      ) {
+        event.preventDefault();
+        event.target.click();
+        tabs.post[0].focus({ preventScroll: true });
+      }
+    });
     elements.captureArea.addEventListener("click", (event) => {
       if (event.target.closest("a")) {
         return;
@@ -1043,41 +1098,50 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
     if (elements.downloadVideoBtn) {
       elements.downloadVideoBtn.addEventListener("click", downloadTweetVideos);
     }
-    elements.openThreadBtn.addEventListener("click", () => {
-      renderer.renderPostList();
-      setEditorTab("list");
-      openSheet("editor");
-      elements.editorPanel.scrollTop = 0;
-    });
-    elements.openStyleBtn.addEventListener("click", () => {
-      openSheet("settings");
-    });
+    for (const [button, name] of [
+      [elements.openThreadBtn, "list"],
+      [elements.openStyleBtn, "style"],
+      [elements.openEditorBtn, "post"],
+    ]) {
+      button.addEventListener("click", () => {
+        setEditorTab(name);
+        openSheet("editor");
+      });
+    }
     elements.closeEditorSheetBtn.addEventListener("click", closeSheet);
-    elements.closeSettingsSheetBtn.addEventListener("click", closeSheet);
+    elements.sheetBackdrop.addEventListener("click", closeSheet);
     desktopQuery.addEventListener("change", () => {
-      delete document.body.dataset.sheet;
+      closeSheet();
+      if (previewExpanded) setPreviewExpanded(false);
     });
 
-    elements.editorPostTab.addEventListener("click", () =>
-      setEditorTab("post"),
-    );
-    elements.editorMediaTab.addEventListener("click", () =>
-      setEditorTab("media"),
-    );
-    elements.editorListTab.addEventListener("click", () => {
-      renderer.renderPostList();
-      setEditorTab("list");
+    const names = Object.keys(tabs);
+    names.forEach((name, index) => {
+      const [button] = tabs[name];
+      button.addEventListener("click", () => setEditorTab(name));
+      button.addEventListener("keydown", (event) => {
+        const next = {
+          ArrowLeft: (index + names.length - 1) % names.length,
+          ArrowRight: (index + 1) % names.length,
+          Home: 0,
+          End: names.length - 1,
+        }[event.key];
+        if (next === undefined) return;
+        event.preventDefault();
+        setEditorTab(names[next]);
+        tabs[activeEditorTab][0].focus();
+      });
     });
     elements.previewFocusBtn.addEventListener("click", () => {
       setPreviewExpanded(!previewExpanded);
     });
 
     document.addEventListener("keydown", (event) => {
-      if (elements.htmlPreview.open) {
+      if (elements.htmlPreview.open || elements.imageDownloads.open) {
         return;
       }
       if (event.key === "Escape") {
-        if (!elements.saveChoice.classList.contains("hidden")) {
+        if (elements.saveChoice.open) {
           event.preventDefault();
           closeSaveChoice();
           return;
@@ -1094,6 +1158,7 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
         }
       }
 
+      if (elements.saveChoice.open) return;
       if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
         event.preventDefault();
         onCapture();
@@ -1118,7 +1183,7 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
         rootStyle.setProperty("--vv-height", `${viewport.height}px`);
 
         const focused = document.activeElement;
-        const panel = focused?.closest(".editor-panel, .settings-panel");
+        const panel = focused?.closest(".editor-stack");
         if (keyboardOpen && panel && !desktopQuery.matches) {
           window.requestAnimationFrame(() => {
             scrollWithin(panel, focused);
@@ -1129,6 +1194,7 @@ import { createRenderer } from "./src/render.js?v=quote-controls-20261210";
       viewport.addEventListener("scroll", syncKeyboardInset);
     }
 
+    enhanceSelectAsChips(elements.batchDelivery);
     enhanceSelectAsChips(elements.threadLayout);
     enhanceSelectAsChips(elements.mediaLayout);
     enhanceSelectAsChips(elements.quoteTextMode);

@@ -1,7 +1,7 @@
 import {
   normalizeHandle,
   toDisplayText,
-} from "./utils.js?v=quote-controls-20261210";
+} from "./utils.js?v=studio-redesign-20261212";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -11,21 +11,21 @@ import {
   normalizeCaptureOutlineColor,
   normalizeCaptureOutlineWidth,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=quote-controls-20261210";
+} from "./domain/capture-settings.js?v=studio-redesign-20261212";
 import {
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=quote-controls-20261210";
+} from "./media.js?v=studio-redesign-20261212";
 import {
   formatQuoteText,
   getVisiblePostQuote,
   hasQuoteContent,
-} from "./domain/tweet-model.js?v=quote-controls-20261210";
-import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=quote-controls-20261210";
-import { createMediaSelector } from "./render/media-selector.js?v=quote-controls-20261210";
-import { populateTweetMedia } from "./render/media.js?v=quote-controls-20261210";
-import { createTweetCard } from "./render/tweet-card.js?v=quote-controls-20261210";
-import { renderTextWithLinks } from "./render/text.js?v=quote-controls-20261210";
+} from "./domain/tweet-model.js?v=studio-redesign-20261212";
+import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=studio-redesign-20261212";
+import { createMediaSelector } from "./render/media-selector.js?v=studio-redesign-20261212";
+import { populateTweetMedia } from "./render/media.js?v=studio-redesign-20261212";
+import { createTweetCard } from "./render/tweet-card.js?v=studio-redesign-20261212";
+import { renderTextWithLinks } from "./render/text.js?v=studio-redesign-20261212";
 
 export function createRenderer(elements, state, options) {
   let selectedPost = null;
@@ -110,6 +110,23 @@ export function createRenderer(elements, state, options) {
           "본문 없음",
       );
       edit.append(title, snippet);
+      if (!post.pendingUrl) {
+        const badges = document.createElement("span");
+        badges.className = "post-badges";
+        const images = normalizeMediaItems(post.imageDataUrls).length;
+        for (const text of [
+          images && `이미지 ${images}`,
+          hasQuoteContent(post) && "인용",
+          post.translationText.trim() && "번역",
+          post.videoUrls?.length && "영상",
+        ]) {
+          if (!text) continue;
+          const badge = document.createElement("small");
+          badge.textContent = text;
+          badges.appendChild(badge);
+        }
+        if (badges.childElementCount) edit.appendChild(badges);
+      }
       edit.addEventListener("click", () => options.onEditPost(post));
       header.append(sequence, edit);
 
@@ -157,22 +174,60 @@ export function createRenderer(elements, state, options) {
     elements.postList.replaceChildren(...rows);
   }
 
-  function updatePostNavigation() {
+  function updateEditorSummary() {
     const post = getEditingTarget();
-    const postIndex = state.posts.indexOf(post);
+    const posts = state.posts.filter((item) => !item.pendingUrl);
+    const index = posts.indexOf(post);
+    const handle = normalizeHandle(
+      post.authorHandle,
+      post.authorName || "X User",
+    );
     const mediaCount = normalizeMediaItems(post.imageDataUrls).length;
-    elements.editorPostTab.textContent =
-      state.posts.length > 1 ? `글 ${postIndex + 1}` : "글";
-    elements.editorMediaTab.textContent = mediaCount
-      ? `이미지 ${mediaCount}`
-      : "이미지";
-    elements.editorListTab.textContent = `글 목록 ${state.posts.filter((item) => !item.pendingUrl).length}`;
+    const quoteMediaCount = normalizeMediaItems(post.quoteDataUrls).length;
+    const quoteCount = posts.filter(hasQuoteContent).length;
+    const quotesHidden = state.showAllQuotes === false;
+
+    elements.postSwitcher.classList.toggle("hidden", posts.length < 2);
+    const activeLabel = `${index + 1} / ${posts.length} · ${handle}`;
+    if (elements.activePostLabel.textContent !== activeLabel)
+      elements.activePostLabel.textContent = activeLabel;
+    elements.prevPostBtn.disabled = index <= 0;
+    elements.nextPostBtn.disabled = index >= posts.length - 1;
+    elements.postMetaSummary.textContent = `${handle} · 좋아요 ${post.likeCount || "0"}`;
+    elements.quoteDetailSummary.textContent = [
+      normalizeHandle(post.quoteAuthorHandle, post.quoteAuthorName),
+      post.quoteTextMode === "preview" ? "160자" : "전체",
+      quoteMediaCount ? `이미지 ${quoteMediaCount}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+
+    elements.quoteCountBadge.classList.toggle("hidden", !quoteCount);
+    const quoteLabel = `인용 ${quoteCount}`;
+    if (elements.quoteCountBadge.textContent !== quoteLabel)
+      elements.quoteCountBadge.textContent = quoteLabel;
+    elements.quoteEditorSection.classList.toggle(
+      "hidden",
+      !hasQuoteContent(post),
+    );
+    elements.quoteHiddenBanner.classList.toggle("hidden", !quotesHidden);
+    elements.quoteEditor.classList.toggle("hidden", quotesHidden);
+    elements.removeImageBtn.disabled = !mediaCount;
+    elements.removeQuoteImageBtn.disabled = !quoteMediaCount;
+    const mediaBadge = elements.editorMediaTab.querySelector(".tab-count");
+    mediaBadge.textContent = mediaCount;
+    mediaBadge.classList.toggle("hidden", !mediaCount);
+    elements.editorListTab.querySelector(".tab-count").textContent =
+      posts.length;
+  }
+
+  function updatePostNavigation() {
+    updateEditorSummary();
     renderPostList();
   }
 
   function applyStateToInputs() {
     const post = getEditingTarget();
-    updatePostNavigation();
     elements.showAllQuotesToggle.checked = state.showAllQuotes !== false;
     elements.threadLayout.value = state.threadLayout;
 
@@ -198,10 +253,6 @@ export function createRenderer(elements, state, options) {
     elements.showImagesToggle.checked = post.showImages !== false;
     elements.showQuoteToggle.checked = post.showQuote !== false;
     elements.showQuoteMediaToggle.checked = post.showQuoteMedia !== false;
-    elements.quoteEditorSection.classList.toggle(
-      "hidden",
-      !hasQuoteContent(post),
-    );
 
     const capture = normalizeCaptureSettings(state);
     for (const field of [
@@ -282,6 +333,7 @@ export function createRenderer(elements, state, options) {
   }
 
   function renderPreview() {
+    updateEditorSummary();
     const area = elements.captureArea;
     area.dataset.stylePreset = normalizeStylePreset(state.stylePreset);
     area.dataset.fontSize = normalizeCaptureFontSize(state.captureFontSize);
@@ -320,6 +372,8 @@ export function createRenderer(elements, state, options) {
         }
       }
       card.dataset.postIndex = String(index);
+      card.tabIndex = 0;
+      card.setAttribute("aria-label", `${index + 1}번째 글 편집`);
       card.classList.toggle("is-editing", post === active);
       const handle = normalizeHandle(post.authorHandle, "").toLowerCase();
       card.classList.toggle(

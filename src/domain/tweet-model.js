@@ -2,13 +2,13 @@ import {
   currentDateTimeLabel,
   normalizeHandle,
   stripLeadingReplyMentions,
-} from "../utils.js?v=quote-controls-20261210";
+} from "../utils.js?v=studio-redesign-20261212";
 import {
   DEFAULT_MEDIA_LAYOUT,
   normalizeMediaItems,
   normalizeMediaLayout,
-} from "../media.js?v=quote-controls-20261210";
-import { createDefaultCaptureSettings } from "./capture-settings.js?v=quote-controls-20261210";
+} from "../media.js?v=studio-redesign-20261212";
+import { createDefaultCaptureSettings } from "./capture-settings.js?v=studio-redesign-20261212";
 
 // 한 번에 거슬러 올라가는 이전 글의 최대 개수. 글 하나당 요청이 하나씩 나간다.
 export const MAX_REPLY_PARENTS = 20;
@@ -54,7 +54,7 @@ export function createInitialState() {
   return {
     posts: [createPost()],
     threadLayout: "separate",
-    showAllQuotes: true,
+    showAllQuotes: false,
     ...createDefaultCaptureSettings(),
   };
 }

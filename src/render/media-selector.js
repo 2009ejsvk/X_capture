@@ -1,4 +1,4 @@
-import { normalizeMediaItems } from "../media.js?v=quote-controls-20261210";
+import { normalizeMediaItems } from "../media.js?v=studio-redesign-20261212";
 
 export function createMediaSelector(
   titleText,

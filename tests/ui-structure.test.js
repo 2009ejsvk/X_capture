@@ -20,7 +20,17 @@ test("responsive UX controls and editor sections are present", () => {
     "openThreadBtn",
     "openStyleBtn",
     "closeEditorSheetBtn",
-    "closeSettingsSheetBtn",
+    "openEditorBtn",
+    "sheetBackdrop",
+    "editorSheetTitle",
+    "postCountBadge",
+    "postSwitcher",
+    "activePostLabel",
+    "prevPostBtn",
+    "nextPostBtn",
+    "postMetaSummary",
+    "savePostOnlyBtn",
+    "batchDelivery",
     "threadLayout",
     "saveChoice",
     "saveOneBtn",
@@ -29,6 +39,8 @@ test("responsive UX controls and editor sections are present", () => {
     "editorPostTab",
     "editorMediaTab",
     "editorListTab",
+    "editorStyleTab",
+    "styleEditorSection",
     "captureSettingsSection",
     "captureFontSize",
     "captureFontFamily",
@@ -46,15 +58,36 @@ test("responsive UX controls and editor sections are present", () => {
   });
 
   assert.match(css, /@media \(min-width: 980px\)/);
-  assert.match(css, /"fetch preview"/);
-  assert.match(css, /"editor preview"\s+"settings preview"/);
-  assert.match(css, /\.settings-panel\s*{\s*order: 4;/);
+  assert.match(
+    css,
+    /grid-template-columns:\s*clamp\(370px, 34vw, 430px\) minmax\(0, 1fr\)/,
+  );
+  assert.match(css, /\.app-shell\s*{[^}]*height: 100dvh;[^}]*overflow: hidden/);
+  assert.match(css, /\.editor-stack,\s*\.preview-stage\s*{[^}]*overflow: auto/);
+  assert.doesNotMatch(css, /\.quick-bar|\.settings-panel/);
   assert.match(css, /position: sticky/);
-  assert.match(css, /data-font-family="dnf-bitbit"/);
-  assert.match(css, /data-font-family="galmuri"/);
-  assert.match(css, /data-font-family="neo-dgm"/);
-  assert.match(css, /data-font-family="suit-heavy"/);
-  assert.match(css, /data-font-family="wanted-heavy"/);
+  for (const font of [
+    "chirp",
+    "system",
+    "pretendard",
+    "noto-sans",
+    "noto-serif",
+    "wanted-heavy",
+    "suit-heavy",
+    "neo-dgm",
+    "galmuri",
+    "dnf-bitbit",
+    "gasoek",
+    "black-han",
+    "bagel-fat",
+  ]) {
+    assert.ok(css.includes(`data-font-family="${font}"`));
+    assert.ok(html.includes(`value="${font}"`));
+  }
+  assert.match(
+    css,
+    /body\.is-capturing \.tweet-card\s*{[^}]*outline: none;[^}]*box-shadow: none/,
+  );
   assert.match(css, /data-font-scope="emphasis"/);
   assert.match(css, /--capture-outline-width/);
 });
@@ -85,10 +118,46 @@ test("the shared content editor includes the quote controls", () => {
   assert.match(postEditor, /id="quoteEditorSection"/);
   assert.doesNotMatch(html, /<details id="quoteEditorSection"/);
   assert.match(css, /\.inline-quote-editor/);
+  for (const id of [
+    "quoteHiddenBanner",
+    "enableAllQuotesBtn",
+    "quoteEditor",
+    "showQuoteToggle",
+    "quoteDetailSummary",
+  ]) {
+    assert.ok(postEditor.includes(`id="${id}"`));
+  }
 });
 
 test("content editing uses one flat tabbed pane at a time", () => {
-  assert.match(html, /role="tablist" aria-label="편집 항목"/);
+  assert.match(html, /role="tablist"\s+aria-label="편집 항목"/);
+  assert.equal((html.match(/role="tab"/g) || []).length, 4);
+  for (const [tab, panel] of [
+    ["Post", "postEditorSection"],
+    ["Media", "mediaEditorSection"],
+    ["List", "postListSection"],
+    ["Style", "styleEditorSection"],
+  ]) {
+    const id = `editor${tab}Tab`;
+    assert.ok(
+      html
+        .match(/<button\b[^>]*role="tab"[^>]*>/g)
+        .some(
+          (button) =>
+            button.includes(`id="${id}"`) &&
+            button.includes(`aria-controls="${panel}"`),
+        ),
+    );
+    assert.ok(
+      html
+        .match(/<section\b[^>]*role="tabpanel"[^>]*>/g)
+        .some(
+          (section) =>
+            section.includes(`id="${panel}"`) &&
+            section.includes(`aria-labelledby="${id}"`),
+        ),
+    );
+  }
   assert.match(html, /id="postBodyHeading" class="sr-only">현재 글/);
   assert.match(html, /id="postMetaSection" class="editor-subsection"/);
   assert.match(html, /작성자 · 날짜 · 반응 수/);
@@ -97,7 +166,48 @@ test("content editing uses one flat tabbed pane at a time", () => {
   assert.match(css, /\.editor-pane\.hidden/);
   assert.match(css, /\.editor-subsection > summary/);
   assert.match(app, /function setEditorTab\(nextTab\)/);
-  assert.doesNotMatch(html, /id="captureSettingsSection"[^>]*\sopen(?:\s|>)/s);
+  const style = html.slice(
+    html.indexOf('id="styleEditorSection"'),
+    html.indexOf('class="action-dock"'),
+  );
+  assert.match(style, /id="captureSettingsSection"/);
+  assert.doesNotMatch(style, /<details\b|고급/);
+  assert.equal((style.match(/class="style-group"/g) || []).length, 3);
+  for (const id of [
+    "stylePreset",
+    "captureFontSize",
+    "captureFontFamily",
+    "exportFormat",
+    "exportScale",
+    "autoCaptureToggle",
+  ]) {
+    assert.ok(style.includes(`id="${id}"`));
+  }
+});
+
+test("layout and global quote controls are directly available above the preview", () => {
+  const bar = html.slice(
+    html.indexOf('class="workbench-bar"'),
+    html.indexOf('class="preview-stage"'),
+  );
+  assert.doesNotMatch(bar, /<details\b/);
+  assert.match(bar, /id="threadLayout"[\s\S]*value="separate" selected/);
+  const toggle = bar.match(/<input\b[^>]*id="showAllQuotesToggle"[^>]*>/)?.[0];
+  assert.ok(toggle);
+  assert.doesNotMatch(toggle, /\bchecked\b/);
+  assert.match(bar, /id="quoteCountBadge"/);
+  assert.match(app, /enhanceSelectAsChips\(elements\.threadLayout\)/);
+  assert.match(app, /enhanceSelectAsChips\(elements\.batchDelivery\)/);
+});
+
+test("loading and appending posts leave the selected layout intact", () => {
+  const loader = app.slice(
+    app.indexOf("function applyLoadedPosts("),
+    app.indexOf("async function fetchPostLinks("),
+  );
+  assert.match(loader, /state\.posts/);
+  assert.doesNotMatch(loader, /state\.threadLayout\s*=/);
+  assert.doesNotMatch(app, /state\.threadLayout\s*=\s*["']merged["']/);
 });
 
 test("translations use the same text scale as their corresponding body", () => {
@@ -194,6 +304,7 @@ test("every local module import shares one cache-busting token", () => {
   assert.equal(tokens.size, 1, `mixed tokens: ${[...tokens].join(", ")}`);
 
   const [token] = [...tokens];
-  assert.ok(html.includes(`./app.js?v=${token}`));
-  assert.ok(html.includes(`./styles.css?v=${token}`));
+  assert.equal(token, "studio-redesign-20261212");
+  assert.ok(html.includes(`src="./app.js?v=${token}"`));
+  assert.ok(html.includes(`href="./styles.css?v=${token}"`));
 });

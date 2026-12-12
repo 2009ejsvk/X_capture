@@ -15,7 +15,9 @@ test("createInitialState exposes the expected defaults", () => {
 
   assert.equal(state.posts[0].authorName, "X User");
   assert.equal(state.posts[0].authorHandle, "@x");
-  assert.equal(state.showAllQuotes, true);
+  assert.equal(state.threadLayout, "separate");
+  assert.equal(state.showAllQuotes, false);
+  assert.equal(state.posts[0].showQuote, true);
   assert.equal(state.posts[0].mediaLayout, "vertical");
   assert.equal(state.posts[0].quoteMediaLayout, "vertical");
   assert.equal(state.posts[0].quoteTextMode, "full");
@@ -112,4 +114,18 @@ test("legacy drafts restore all posts in saved order with independent settings",
   assert.equal(state.posts[1].showQuote, false);
   assert.equal(state.posts[2].pendingUrl, "https://x.com/pending/status/123");
   assert.equal(state.threadLayout, "merged");
+});
+
+test("restoring a draft keeps explicit preferences and defaults missing ones", () => {
+  const enabled = restorePostDraft({
+    showAllQuotes: true,
+    threadLayout: "merged",
+    posts: [{ showQuote: false }],
+  });
+  assert.equal(enabled.showAllQuotes, true);
+  assert.equal(enabled.threadLayout, "merged");
+  assert.equal(enabled.posts[0].showQuote, false);
+  const legacy = restorePostDraft({ posts: [{ quoteText: "quote" }] });
+  assert.equal(legacy.showAllQuotes, false);
+  assert.equal(legacy.threadLayout, "separate");
 });

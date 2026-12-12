@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a0d10" />
-    <title>X Capture Mobile</title>
+    <meta name="theme-color" content="#090b0f" />
+    <title>X Capture Studio 2.0</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -31,603 +31,892 @@
       rel="stylesheet"
       href="https://cdn.jsdelivr.net/gh/wanteddev/wanted-sans@main/packages/wanted-sans/fonts/webfonts/variable/complete/WantedSansVariable.css"
     />
-    <link
-      rel="stylesheet"
-      href="./styles.css?v=quote-controls-20261210&amp;rev=fluid-preview"
-    />
+    <link rel="stylesheet" href="./styles.css?v=studio-redesign-20261212" />
   </head>
   <body>
     <main class="app-shell">
-      <header class="hero">
-        <div class="hero-title">
-          <h1>X 콘텐츠 캡처</h1>
-          <p class="hero-text">X 게시글을 카드 형태로 저장하세요.</p>
+      <header class="studio-header">
+        <div class="brand">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M8 2H5a3 3 0 0 0-3 3v3m14-6h3a3 3 0 0 1 3 3v3M2 16v3a3 3 0 0 0 3 3h3m8 0h3a3 3 0 0 0 3-3v-3M7 7l8 10h2L9 7H7zm10 0-4 4.5M7 17l4-4.5"
+            ></path>
+          </svg>
+          <h1>X Capture</h1>
+          <span id="postCountBadge" class="badge" aria-live="polite"
+            >1개 글</span
+          >
         </div>
-        <button id="resetBtn" class="btn btn-ghost btn-small" type="button">
-          초기화
-        </button>
-      </header>
-
-      <section class="panel fetch-panel">
-        <label for="tweetUrl">X 게시글 링크</label>
-        <div class="url-row">
-          <div class="url-field">
-            <textarea
-              id="tweetUrl"
-              inputmode="url"
-              rows="2"
-              placeholder="X 링크 붙여넣기 (여러 개는 줄바꿈)"
-              autocomplete="off"
-              spellcheck="false"
-            ></textarea>
-            <button
-              id="clearUrlBtn"
-              class="url-clear"
-              type="button"
-              aria-label="URL 지우기"
-            >
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M6 6l12 12M18 6L6 18"></path>
-              </svg>
+        <section class="fetch-panel">
+          <label class="sr-only" for="tweetUrl">X 게시글 링크</label>
+          <div class="url-row">
+            <div class="url-field">
+              <textarea
+                id="tweetUrl"
+                inputmode="url"
+                rows="1"
+                placeholder="X 링크 붙여넣기 (여러 개는 줄바꿈)"
+                autocomplete="off"
+                spellcheck="false"
+              ></textarea>
+              <button
+                id="clearUrlBtn"
+                class="url-clear"
+                type="button"
+                aria-label="URL 지우기"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 6l12 12M18 6L6 18"></path>
+                </svg>
+              </button>
+            </div>
+            <button id="fetchBtn" class="btn btn-accent" type="button">
+              불러오기
             </button>
           </div>
-          <button id="fetchBtn" class="btn btn-accent" type="button">
-            불러오기
+          <button
+            id="retryPostsBtn"
+            class="btn btn-ghost btn-small hidden"
+            type="button"
+          >
+            실패한 링크 다시 시도
           </button>
-        </div>
-        <button
-          id="retryPostsBtn"
-          class="btn btn-ghost btn-small hidden"
-          type="button"
-        >
-          실패한 링크 다시 시도
+        </section>
+        <button id="resetBtn" type="button" class="btn btn-ghost btn-small">
+          <svg
+            class="icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.75"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"></path></svg
+          >초기화
         </button>
-      </section>
-
-      <section class="panel editor-panel">
-        <div class="panel-heading editor-heading">
-          <div>
-            <h2>내용 편집</h2>
-            <p class="panel-description">
-              고치는 내용이 미리보기에 바로 반영됩니다.
-            </p>
-          </div>
-          <button
-            id="closeEditorSheetBtn"
-            class="btn btn-ghost btn-small sheet-close"
-            type="button"
-          >
-            완료
-          </button>
-        </div>
-        <label
-          class="check-option quote-visibility-option"
-          for="showAllQuotesToggle"
-        >
-          <input id="showAllQuotesToggle" type="checkbox" checked />
-          전체 인용글 표시
-        </label>
-        <div class="editor-tabs" role="tablist" aria-label="편집 항목">
-          <button
-            id="editorPostTab"
-            class="editor-tab is-active"
-            type="button"
-            role="tab"
-            aria-selected="true"
-            aria-controls="postEditorSection"
-          >
-            글
-          </button>
-          <button
-            id="editorMediaTab"
-            class="editor-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            aria-controls="mediaEditorSection"
-            tabindex="-1"
-          >
-            이미지
-          </button>
-          <button
-            id="editorListTab"
-            class="editor-tab"
-            type="button"
-            role="tab"
-            aria-selected="false"
-            aria-controls="postListSection"
-            tabindex="-1"
-          >
-            글 목록
-          </button>
-        </div>
-        <div class="editor-stack">
-          <section
-            id="postEditorSection"
-            class="editor-pane"
-            role="tabpanel"
-            aria-labelledby="editorPostTab"
-          >
-            <div class="main-editor-content">
-              <section
-                class="editor-body-fields"
-                aria-labelledby="postBodyHeading"
+      </header>
+      <div class="workspace">
+        <div class="studio-rail">
+          <div id="sheetBackdrop" aria-hidden="true"></div>
+          <section class="editor-panel" aria-labelledby="editorSheetTitle">
+            <div class="sheet-header">
+              <span class="sheet-grabber" aria-hidden="true"></span>
+              <h2 id="editorSheetTitle">글 편집</h2>
+              <button
+                id="closeEditorSheetBtn"
+                type="button"
+                class="btn btn-ghost btn-small"
               >
+                완료
+              </button>
+            </div>
+            <div class="tab-dock">
+              <div class="editor-tabs" role="tablist" aria-label="편집 항목">
+                <button
+                  id="editorPostTab"
+                  class="editor-tab is-active"
+                  type="button"
+                  role="tab"
+                  aria-controls="postEditorSection"
+                  aria-selected="true"
+                  tabindex="0"
+                >
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="m4 16-1 5 5-1L21 7l-4-4L4 16zm10-10 4 4"
+                    ></path></svg
+                  >글 편집
+                </button>
+                <button
+                  id="editorMediaTab"
+                  class="editor-tab"
+                  type="button"
+                  role="tab"
+                  aria-controls="mediaEditorSection"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17l5-5 4 4 5-6 4 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
+                    ></path></svg
+                  >이미지 <span class="tab-count hidden"></span>
+                </button>
+                <button
+                  id="editorListTab"
+                  class="editor-tab"
+                  type="button"
+                  role="tab"
+                  aria-controls="postListSection"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5"
+                    ></path></svg
+                  >글 목록 <span class="tab-count">1</span>
+                </button>
+                <button
+                  id="editorStyleTab"
+                  class="editor-tab"
+                  type="button"
+                  role="tab"
+                  aria-controls="styleEditorSection"
+                  aria-selected="false"
+                  tabindex="-1"
+                >
+                  <svg
+                    class="icon"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.75"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M9 15 18.5 3.5a2.1 2.1 0 0 1 3 3L11 17M3 21c3-2 0-6 5-6 4 0 4 6-2 6H3z"
+                    ></path></svg
+                  >스타일
+                </button>
+              </div>
+            </div>
+            <div class="editor-stack">
+              <section
+                id="postEditorSection"
+                class="editor-pane"
+                role="tabpanel"
+                aria-labelledby="editorPostTab"
+              >
+                <div id="postSwitcher" class="post-switcher hidden">
+                  <button
+                    id="prevPostBtn"
+                    type="button"
+                    class="btn btn-ghost btn-small"
+                    aria-label="이전 글"
+                  >
+                    <svg
+                      class="icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m15 5-7 7 7 7"></path>
+                    </svg>
+                  </button>
+                  <span id="activePostLabel" aria-live="polite"></span>
+                  <button
+                    id="nextPostBtn"
+                    type="button"
+                    class="btn btn-ghost btn-small"
+                    aria-label="다음 글"
+                  >
+                    <svg
+                      class="icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path d="m9 5 7 7-7 7"></path>
+                    </svg>
+                  </button>
+                </div>
                 <h3 id="postBodyHeading" class="sr-only">현재 글</h3>
                 <div class="field-group">
-                  <label for="tweetText">본문 내용</label>
-                  <textarea id="tweetText" rows="6"></textarea>
+                  <label for="tweetText">본문 내용</label
+                  ><textarea id="tweetText" rows="3"></textarea>
                 </div>
                 <div class="field-group">
-                  <label for="translationText">번역 <small>선택</small></label>
-                  <textarea
+                  <label for="translationText">번역 <small>선택</small></label
+                  ><textarea
                     id="translationText"
-                    rows="4"
-                    placeholder="번역이 필요할 때만 입력하세요."
+                    rows="3"
+                    placeholder="번역 텍스트 입력 (선택 사항)"
                   ></textarea>
                 </div>
-              </section>
+                <section
+                  id="quoteEditorSection"
+                  class="inline-quote-editor hidden"
+                  aria-label="인용글·리트윗 원문"
+                >
+                  <div id="quoteHiddenBanner" class="quote-banner">
+                    <svg
+                      class="icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M3 5h7v7l-5 7H3l3-7H3V5zm11 0h7v7l-5 7h-2l3-7h-3V5z"
+                      ></path></svg
+                    ><span>인용글 · 현재 전체 인용 숨김</span
+                    ><button
+                      id="enableAllQuotesBtn"
+                      type="button"
+                      class="btn btn-ghost btn-small"
+                    >
+                      켜기
+                    </button>
+                  </div>
+                  <div id="quoteEditor" class="inline-quote-fields hidden">
+                    <div class="inline-editor-heading">
+                      <h3 id="quoteEditorHeading">인용글·리트윗 원문</h3>
+                      <label
+                        class="check-option setting-toggle"
+                        for="showQuoteToggle"
+                        >이 글의 인용글 표시<input
+                          id="showQuoteToggle"
+                          type="checkbox"
+                          class="switch"
+                          checked
+                      /></label>
+                    </div>
+                    <div class="field-group">
+                      <label for="quoteText">원문 내용</label
+                      ><textarea id="quoteText" rows="4"></textarea>
+                    </div>
+                    <details class="editor-subsection">
+                      <summary>
+                        <svg
+                          class="icon"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="1.75"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M3 5h7v7l-5 7H3l3-7H3V5zm11 0h7v7l-5 7h-2l3-7h-3V5z"
+                          ></path></svg
+                        ><span>원문 상세 설정</span
+                        ><small id="quoteDetailSummary"></small>
+                      </summary>
+                      <div class="editor-subsection-content">
+                        <div class="editor-grid">
+                          <div class="field-group">
+                            <label for="quoteAuthorName">작성자명</label>
+                            <input
+                              id="quoteAuthorName"
+                              type="text"
+                              maxlength="40"
+                            />
+                          </div>
+                          <div class="field-group">
+                            <label for="quoteAuthorHandle">핸들</label>
+                            <input
+                              id="quoteAuthorHandle"
+                              type="text"
+                              maxlength="40"
+                              placeholder="@handle"
+                            />
+                          </div>
+                        </div>
 
-              <section
-                id="quoteEditorSection"
-                class="inline-quote-editor hidden"
-                aria-labelledby="quoteEditorHeading"
-              >
-                <div class="inline-editor-heading">
-                  <div>
-                    <h3 id="quoteEditorHeading">인용글·리트윗 원문</h3>
-                    <p>현재 글 아래에 함께 표시됩니다.</p>
-                  </div>
-                  <label
-                    class="check-option compact-toggle"
-                    for="showQuoteToggle"
-                  >
-                    <input id="showQuoteToggle" type="checkbox" checked />
-                    이 글의 인용글 표시
-                  </label>
-                </div>
-                <div id="quoteEditor" class="inline-quote-fields">
-                  <div class="field-group">
-                    <label for="quoteText">원문 내용</label>
-                    <textarea
-                      id="quoteText"
-                      class="reply-editor-textarea"
-                      rows="5"
-                    ></textarea>
-                  </div>
-                  <details class="editor-subsection">
-                    <summary>
-                      <span>원문 상세 설정</span>
-                      <small>작성자 · 길이 · 이미지</small>
-                    </summary>
-                    <div class="editor-subsection-content">
-                      <div class="editor-grid">
                         <div class="field-group">
-                          <label for="quoteAuthorName">작성자명</label>
-                          <input
-                            id="quoteAuthorName"
-                            type="text"
-                            maxlength="40"
-                          />
-                        </div>
-                        <div class="field-group">
-                          <label for="quoteAuthorHandle">핸들</label>
-                          <input
-                            id="quoteAuthorHandle"
-                            type="text"
-                            maxlength="40"
-                            placeholder="@handle"
-                          />
-                        </div>
-                      </div>
-                      <div class="option-row option-row-inline">
-                        <div class="field-group">
-                          <label for="quoteTextMode">원문 길이</label>
-                          <select id="quoteTextMode">
+                          <label for="quoteTextMode">원문 길이</label
+                          ><select id="quoteTextMode">
                             <option value="full" selected>전체 내용</option>
                             <option value="preview">일부만 표시 (160자)</option>
                           </select>
                         </div>
                         <div class="field-group">
-                          <label for="quoteMediaLayout">이미지 배치</label>
-                          <select id="quoteMediaLayout">
+                          <label for="quoteMediaLayout">이미지 배치</label
+                          ><select id="quoteMediaLayout">
                             <option value="vertical" selected>세로</option>
                             <option value="row">가로 한 줄</option>
                             <option value="five">5장씩 줄바꿈</option>
                             <option value="grid">두 칸 격자</option>
                           </select>
                         </div>
-                      </div>
-                      <label
-                        class="check-option setting-toggle"
-                        for="showQuoteMediaToggle"
-                      >
-                        <input
-                          id="showQuoteMediaToggle"
-                          type="checkbox"
-                          checked
-                        />
-                        원문 이미지 표시
-                      </label>
-                      <div class="field-group">
-                        <label for="quoteImageInput"
-                          >원문 이미지 수정 · 추가</label
-                        >
+                        <label
+                          class="check-option setting-toggle"
+                          for="showQuoteMediaToggle"
+                          >원문 이미지 표시<input
+                            id="showQuoteMediaToggle"
+                            type="checkbox"
+                            class="switch"
+                            checked
+                        /></label>
                         <div class="image-row">
-                          <input
-                            id="quoteImageInput"
-                            type="file"
-                            accept="image/*"
-                            multiple
-                          />
+                          <label class="upload-zone" for="quoteImageInput"
+                            ><svg
+                              class="icon"
+                              viewBox="0 0 24 24"
+                              fill="none"
+                              stroke="currentColor"
+                              stroke-width="1.75"
+                              stroke-linecap="round"
+                              stroke-linejoin="round"
+                              aria-hidden="true"
+                            >
+                              <path
+                                d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"
+                              ></path></svg
+                            >원문 이미지 추가 · 최대 20장
+                            <input
+                              id="quoteImageInput"
+                              type="file"
+                              accept="image/*"
+                              multiple
+                          /></label>
                           <button
                             id="removeQuoteImageBtn"
-                            class="btn btn-ghost"
                             type="button"
+                            class="btn btn-ghost btn-small"
+                            disabled
                           >
                             전체 삭제
                           </button>
                         </div>
-                        <small class="reply-media-hint">
-                          이미지가 없어도 추가할 수 있으며 최대 20장까지
-                          가능합니다.
-                        </small>
+                        <div
+                          id="quoteImageSelector"
+                          class="media-selector-list hidden"
+                          aria-label="리트윗 원문 이미지 선택"
+                        ></div>
                       </div>
-                      <div
-                        id="quoteImageSelector"
-                        class="media-selector-list hidden"
-                        aria-label="리트윗 원문 이미지 선택"
-                      ></div>
+                    </details>
+                  </div>
+                </section>
+                <details id="postMetaSection" class="editor-subsection">
+                  <summary>
+                    <svg
+                      class="icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0zM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"
+                      ></path></svg
+                    ><span>작성자 · 날짜 · 반응 수</span>
+                    <small id="postMetaSummary"></small>
+                  </summary>
+                  <div class="editor-grid editor-subsection-content">
+                    <div class="field-group">
+                      <label for="authorName">작성자명</label>
+                      <input id="authorName" type="text" maxlength="40" />
                     </div>
-                  </details>
-                </div>
+                    <div class="field-group">
+                      <label for="authorHandle">핸들</label>
+                      <input id="authorHandle" type="text" maxlength="40" />
+                    </div>
+                    <div class="field-group field-span-full">
+                      <label for="tweetDate">날짜</label>
+                      <input id="tweetDate" type="text" maxlength="40" />
+                    </div>
+                    <div class="metrics-grid field-span-full">
+                      <div class="field-group">
+                        <label for="replyCount">댓글</label>
+                        <input
+                          id="replyCount"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="20"
+                        />
+                      </div>
+                      <div class="field-group">
+                        <label for="retweetCount">리트윗</label>
+                        <input
+                          id="retweetCount"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="20"
+                        />
+                      </div>
+                      <div class="field-group">
+                        <label for="likeCount">좋아요</label>
+                        <input
+                          id="likeCount"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="20"
+                        />
+                      </div>
+                      <div class="field-group">
+                        <label for="bookmarkCount">북마크</label>
+                        <input
+                          id="bookmarkCount"
+                          type="text"
+                          inputmode="numeric"
+                          maxlength="20"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </details>
+                <div id="postCommunityMedia"></div>
               </section>
-
-              <button id="savePostOnlyBtn" class="btn btn-ghost" type="button">
-                이 글만 이미지로 저장
-              </button>
-
-              <div id="postCommunityMedia"></div>
-              <details id="postMetaSection" class="editor-subsection">
-                <summary>
-                  <span>작성자 · 날짜 · 반응 수</span>
-                  <small>필요할 때만 수정</small>
-                </summary>
-                <div class="editor-grid editor-subsection-content">
-                  <div class="field-group">
-                    <label for="authorName">작성자명</label>
-                    <input id="authorName" type="text" maxlength="40" />
-                  </div>
-                  <div class="field-group">
-                    <label for="authorHandle">핸들</label>
-                    <input id="authorHandle" type="text" maxlength="40" />
-                  </div>
-                  <div class="field-group field-span-full">
-                    <label for="tweetDate">날짜</label>
-                    <input id="tweetDate" type="text" maxlength="40" />
-                  </div>
-                  <div class="metrics-grid field-span-full">
-                    <div class="field-group">
-                      <label for="replyCount">댓글</label>
-                      <input
-                        id="replyCount"
-                        type="text"
-                        inputmode="numeric"
-                        maxlength="20"
-                      />
-                    </div>
-                    <div class="field-group">
-                      <label for="retweetCount">리트윗</label>
-                      <input
-                        id="retweetCount"
-                        type="text"
-                        inputmode="numeric"
-                        maxlength="20"
-                      />
-                    </div>
-                    <div class="field-group">
-                      <label for="likeCount">좋아요</label>
-                      <input
-                        id="likeCount"
-                        type="text"
-                        inputmode="numeric"
-                        maxlength="20"
-                      />
-                    </div>
-                    <div class="field-group">
-                      <label for="bookmarkCount">북마크</label>
-                      <input
-                        id="bookmarkCount"
-                        type="text"
-                        inputmode="numeric"
-                        maxlength="20"
-                      />
-                    </div>
-                  </div>
+              <section
+                id="mediaEditorSection"
+                class="editor-pane hidden"
+                role="tabpanel"
+                aria-labelledby="editorMediaTab"
+              >
+                <label
+                  class="check-option setting-toggle"
+                  for="showImagesToggle"
+                  >이 글의 이미지 표시<input
+                    id="showImagesToggle"
+                    type="checkbox"
+                    class="switch"
+                    checked
+                /></label>
+                <div class="field-group">
+                  <label for="mediaLayout">이미지 배치</label
+                  ><select id="mediaLayout">
+                    <option value="vertical" selected>세로</option>
+                    <option value="row">가로 한 줄</option>
+                    <option value="five">5장씩 줄바꿈</option>
+                    <option value="grid">두 칸 격자</option>
+                  </select>
                 </div>
-              </details>
-            </div>
-          </section>
-
-          <section
-            id="mediaEditorSection"
-            class="editor-pane hidden"
-            role="tabpanel"
-            aria-labelledby="editorMediaTab"
-          >
-            <div class="editor-pane-heading">
-              <h3>첨부 이미지</h3>
-              <p>이미지를 추가하거나 표시 순서를 정하세요.</p>
-            </div>
-            <div class="editor-pane-content">
-              <div class="field-group">
-                <label class="check-option" for="showImagesToggle">
-                  <input id="showImagesToggle" type="checkbox" checked />
-                  이 글의 이미지 표시
-                </label>
-                <label for="imageInput">이미지 추가</label>
                 <div class="image-row">
-                  <input
-                    id="imageInput"
-                    type="file"
-                    accept="image/*"
-                    multiple
-                  />
+                  <label class="upload-zone" for="imageInput"
+                    ><svg
+                      class="icon"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="1.75"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M12 16V3m-5 5 5-5 5 5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"
+                      ></path></svg
+                    >이미지 추가 · 최대 20장
+                    <input
+                      id="imageInput"
+                      type="file"
+                      accept="image/*"
+                      multiple
+                  /></label>
                   <button
                     id="removeImageBtn"
-                    class="btn btn-ghost"
                     type="button"
+                    class="btn btn-ghost btn-small"
+                    disabled
                   >
                     전체 삭제
                   </button>
                 </div>
-              </div>
-              <div
-                id="imageSelector"
-                class="media-selector-list hidden"
-                aria-label="첨부 이미지 선택"
-              ></div>
-              <div class="field-group">
-                <label for="mediaLayout">이미지 배치</label>
-                <select id="mediaLayout">
-                  <option value="vertical" selected>세로</option>
-                  <option value="row">가로 한 줄</option>
-                  <option value="five">5장씩 줄바꿈</option>
-                  <option value="grid">두 칸 격자</option>
-                </select>
-              </div>
+                <div
+                  id="imageSelector"
+                  class="media-selector-list hidden"
+                  aria-label="첨부 이미지 선택"
+                ></div>
+              </section>
+              <section
+                id="postListSection"
+                class="editor-pane hidden"
+                role="tabpanel"
+                aria-labelledby="editorListTab"
+              >
+                <h3 class="sr-only">글 목록과 순서</h3>
+                <p class="settings-hint">
+                  화살표로 순서를 바꾸고, 글을 눌러 바로 편집하세요.
+                </p>
+                <div
+                  id="postList"
+                  class="reply-editor-list"
+                  aria-label="게시글 편집 목록"
+                ></div>
+              </section>
+              <section
+                id="styleEditorSection"
+                class="editor-pane hidden"
+                role="tabpanel"
+                aria-labelledby="editorStyleTab"
+              >
+                <div id="captureSettingsSection">
+                  <section class="style-group">
+                    <h3>카드 스타일</h3>
+                    <div class="field-group">
+                      <label for="stylePreset">프리셋</label
+                      ><select id="stylePreset">
+                        <option value="classic" selected>클래식</option>
+                        <option value="translation">번역 강조</option>
+                        <option value="media">이미지 중심</option>
+                        <option value="compact">콤팩트</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="captureFontSize">글자 크기</label
+                      ><select id="captureFontSize">
+                        <option value="small">작게</option>
+                        <option value="default">기본</option>
+                        <option value="large">크게</option>
+                        <option value="xlarge" selected>매우 크게</option>
+                      </select>
+                    </div>
+                  </section>
+                  <section class="style-group">
+                    <h3>폰트 · 텍스트 효과</h3>
+                    <div class="field-group">
+                      <label for="captureFontFamily">폰트</label
+                      ><select id="captureFontFamily">
+                        <optgroup label="기본 본문 폰트">
+                          <option value="chirp" data-label="Chirp" selected>
+                            X 기본 · Chirp
+                          </option>
+                          <option value="system" data-label="시스템">
+                            시스템 기본
+                          </option>
+                          <option value="pretendard">Pretendard</option>
+                          <option value="noto-sans">Noto Sans KR</option>
+                          <option value="noto-serif">Noto Serif KR</option>
+                        </optgroup>
+                        <optgroup label="본문용 게임·굵은 폰트 (추천)">
+                          <option value="wanted-heavy" data-label="Wanted">
+                            Wanted Sans ExtraBold · 선명한 게임 UI
+                          </option>
+                          <option value="suit-heavy" data-label="SUIT">
+                            SUIT ExtraBold · 굵은 게임 UI
+                          </option>
+                          <option value="neo-dgm">
+                            Neo둥근모 · 레트로 본문
+                          </option>
+                          <option value="galmuri">Galmuri11 · 픽셀 본문</option>
+                        </optgroup>
+                        <optgroup label="짧은 강조용 폰트">
+                          <option value="dnf-bitbit">
+                            DNF BitBit · 픽셀 강조
+                          </option>
+                          <option value="gasoek">Gasoek One · 초굵게</option>
+                          <option value="black-han">
+                            Black Han Sans · 액션
+                          </option>
+                          <option value="bagel-fat">
+                            Bagel Fat One · 캐주얼
+                          </option>
+                        </optgroup>
+                      </select>
+                    </div>
+                    <p
+                      id="captureFontSample"
+                      class="font-sample"
+                      data-font-family="chirp"
+                      aria-live="polite"
+                    >
+                      가나다 · ABC 123
+                    </p>
+                    <div class="field-group">
+                      <label for="captureGameFontScope"
+                        >강조용 폰트 적용 범위</label
+                      ><select id="captureGameFontScope">
+                        <option value="emphasis" selected>
+                          강조만 · 읽기 편하게
+                        </option>
+                        <option value="all">전체 텍스트</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="captureOutlineWidth">글자 테두리</label>
+                      <div class="text-effect-row">
+                        <select
+                          id="captureOutlineWidth"
+                          aria-label="글자 테두리 굵기"
+                        >
+                          <option value="0" selected>없음</option>
+                          <option value="1">얇게 · 1px</option>
+                          <option value="2">보통 · 2px</option>
+                          <option value="3">굵게 · 3px</option>
+                          <option value="4">매우 굵게 · 4px</option>
+                          <option value="6">게임 타이틀 · 6px</option>
+                        </select>
+                        <input
+                          id="captureOutlineColor"
+                          class="color-input"
+                          type="color"
+                          value="#000000"
+                          aria-label="글자 테두리 색상"
+                          title="글자 테두리 색상"
+                        />
+                      </div>
+                    </div>
+                    <label
+                      class="check-option setting-toggle"
+                      for="captureTextShadow"
+                      >텍스트 그림자<input
+                        id="captureTextShadow"
+                        type="checkbox"
+                        class="switch"
+                    /></label>
+                  </section>
+                  <section class="style-group">
+                    <h3>저장 설정</h3>
+                    <div class="field-group">
+                      <label for="exportFormat">파일 형식</label
+                      ><select id="exportFormat">
+                        <option value="png" selected>PNG</option>
+                        <option value="jpg">JPG</option>
+                        <option value="webp">WebP</option>
+                      </select>
+                    </div>
+                    <div class="field-group">
+                      <label for="exportScale">해상도</label
+                      ><select id="exportScale">
+                        <option value="auto" selected>자동 고해상도</option>
+                        <option value="2">2x</option>
+                        <option value="3">3x</option>
+                        <option value="4">4x</option>
+                      </select>
+                    </div>
+                    <label
+                      class="check-option setting-toggle"
+                      for="autoCaptureToggle"
+                      >불러온 뒤 자동 저장<input
+                        id="autoCaptureToggle"
+                        type="checkbox"
+                        class="switch"
+                    /></label>
+                  </section>
+                </div>
+              </section>
             </div>
           </section>
-
-          <section
-            id="postListSection"
-            class="editor-pane hidden"
-            role="tabpanel"
-            aria-labelledby="editorListTab"
-          >
-            <div class="editor-pane-heading">
-              <h3>글 목록과 순서</h3>
-              <p>화살표로 순서를 바꾸고, 글을 눌러 편집하세요.</p>
-            </div>
-            <div class="editor-pane-content">
-              <div class="field-group">
-                <label for="threadLayout">카드 구성</label>
-                <select id="threadLayout">
-                  <option value="separate" selected>글마다 카드</option>
-                  <option value="merged">하나로 합치기</option>
-                </select>
-                <small class="reply-media-hint">
-                  합치면 반응 수와 날짜는 스레드 첫 글 기준으로 표시됩니다.
-                </small>
-              </div>
-              <div
-                id="postList"
-                class="reply-editor-list"
-                aria-label="게시글 편집 목록"
-              ></div>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <section class="panel settings-panel">
-        <div class="sheet-header">
-          <h2>스타일</h2>
-          <button
-            id="closeSettingsSheetBtn"
-            class="btn btn-ghost btn-small sheet-close"
-            type="button"
-          >
-            완료
-          </button>
-        </div>
-        <details
-          id="captureSettingsSection"
-          class="editor-section settings-section"
-        >
-          <summary>
-            <span>캡처 설정</span>
-            <small>스타일 · 글자 · 저장 품질</small>
-          </summary>
-          <div class="settings-grid editor-section-content">
-            <label for="stylePreset">스타일</label>
-            <select id="stylePreset">
-              <option value="classic" selected>클래식</option>
-              <option value="translation">번역 강조</option>
-              <option value="media">이미지 중심</option>
-              <option value="compact">콤팩트</option>
-            </select>
-
-            <label for="captureFontSize">글자 크기</label>
-            <select id="captureFontSize">
-              <option value="small">작게</option>
-              <option value="default">기본 (크게)</option>
-              <option value="large">더 크게</option>
-              <option value="xlarge" selected>매우 크게</option>
-            </select>
-
-            <label for="captureFontFamily">폰트</label>
-            <select id="captureFontFamily">
-              <optgroup label="기본 본문 폰트">
-                <option value="chirp" selected>X 기본 · Chirp</option>
-                <option value="system">시스템 기본</option>
-                <option value="pretendard">Pretendard</option>
-                <option value="noto-sans">Noto Sans KR</option>
-                <option value="noto-serif">Noto Serif KR</option>
-              </optgroup>
-              <optgroup label="본문용 게임·굵은 폰트 (추천)">
-                <option value="wanted-heavy">
-                  Wanted Sans ExtraBold · 선명한 게임 UI
-                </option>
-                <option value="suit-heavy">
-                  SUIT ExtraBold · 굵은 게임 UI
-                </option>
-                <option value="neo-dgm">Neo둥근모 · 레트로 본문</option>
-                <option value="galmuri">Galmuri11 · 픽셀 본문</option>
-              </optgroup>
-              <optgroup label="짧은 강조용 폰트">
-                <option value="dnf-bitbit">DNF BitBit · 픽셀 강조</option>
-                <option value="gasoek">Gasoek One · 초굵게</option>
-                <option value="black-han">Black Han Sans · 액션</option>
-                <option value="bagel-fat">Bagel Fat One · 캐주얼</option>
-              </optgroup>
-            </select>
-            <p
-              id="captureFontSample"
-              class="font-sample"
-              data-font-family="chirp"
-              aria-live="polite"
-            >
-              가나다 · ABC 123
-            </p>
-
-            <label for="captureGameFontScope">강조용 폰트 적용 범위</label>
-            <select id="captureGameFontScope">
-              <option value="emphasis" selected>강조만 · 읽기 편하게</option>
-              <option value="all">전체 텍스트</option>
-            </select>
-            <p class="settings-hint">
-              장문용 폰트는 테두리 없음 또는 1px가 가장 읽기 편합니다.
-            </p>
-
-            <label for="captureOutlineWidth">글자 테두리</label>
-            <div class="text-effect-row">
-              <select id="captureOutlineWidth" aria-label="글자 테두리 굵기">
-                <option value="0" selected>없음</option>
-                <option value="1">얇게 · 1px</option>
-                <option value="2">보통 · 2px</option>
-                <option value="3">굵게 · 3px</option>
-                <option value="4">매우 굵게 · 4px</option>
-                <option value="6">게임 타이틀 · 6px</option>
-              </select>
-              <input
-                id="captureOutlineColor"
-                class="color-input"
-                type="color"
-                value="#000000"
-                aria-label="글자 테두리 색상"
-                title="글자 테두리 색상"
-              />
-            </div>
-
-            <label class="check-option settings-check" for="captureTextShadow">
-              <input id="captureTextShadow" type="checkbox" />
-              게임식 그림자 추가
-            </label>
-
-            <details class="editor-subsection settings-advanced">
-              <summary>
-                <span>고급</span>
-                <small>파일 형식 · 해상도 · 자동 저장</small>
-              </summary>
-              <div class="settings-grid editor-subsection-content">
-                <label for="exportFormat">파일 형식</label>
-                <select id="exportFormat">
-                  <option value="png" selected>PNG</option>
-                  <option value="jpg">JPG</option>
-                  <option value="webp">WebP</option>
-                </select>
-
-                <label for="exportScale">해상도</label>
-                <select id="exportScale">
-                  <option value="auto" selected>자동 고해상도</option>
-                  <option value="2">2x</option>
-                  <option value="3">3x</option>
-                  <option value="4">4x</option>
-                </select>
-                <label
-                  class="check-option settings-check"
-                  for="autoCaptureToggle"
+          <footer class="action-dock">
+            <div class="actions">
+              <button id="openEditorBtn" type="button" class="btn btn-ghost">
+                편집
+              </button>
+              <button id="openStyleBtn" type="button" class="btn btn-ghost">
+                스타일
+              </button>
+              <button id="savePostOnlyBtn" type="button" class="btn btn-ghost">
+                이 글만 저장
+              </button>
+              <button id="captureBtn" type="button" class="btn btn-accent">
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
                 >
-                  <input id="autoCaptureToggle" type="checkbox" />
-                  불러온 뒤 자동 저장
-                </label>
-              </div>
-            </details>
-          </div>
-        </details>
-      </section>
-
-      <section class="panel preview-panel">
-        <div class="panel-heading">
-          <div>
-            <h2>미리보기</h2>
-            <p class="panel-description">글을 누르면 바로 편집됩니다.</p>
-          </div>
-          <button
-            id="copyTextBtn"
-            class="btn btn-ghost btn-small"
-            type="button"
-          >
-            글 복사
-          </button>
-          <button
-            id="copyHtmlBtn"
-            class="btn btn-ghost btn-small"
-            type="button"
-          >
-            HTML 복사
-          </button>
-          <button
-            id="previewHtmlBtn"
-            class="btn btn-ghost btn-small"
-            type="button"
-          >
-            HTML 미리보기
-          </button>
-          <button
-            id="downloadVideoBtn"
-            class="btn btn-ghost btn-small hidden"
-            type="button"
-          >
-            영상 저장
-          </button>
-          <button
-            id="openThreadBtn"
-            class="btn btn-ghost btn-small hidden"
-            type="button"
-          >
-            글 목록
-          </button>
-          <button
-            id="previewFocusBtn"
-            class="btn btn-ghost btn-small"
-            type="button"
-            aria-pressed="false"
-          >
-            미리보기 확대
-          </button>
+                  <path
+                    d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"
+                  ></path></svg
+                >이미지 저장
+              </button>
+            </div>
+            <a
+              id="downloadFallbackLink"
+              class="download-fallback hidden"
+              href="#"
+              >다운로드가 시작되지 않으면 다시 저장</a
+            >
+          </footer>
         </div>
-
-        <div id="captureArea" class="capture-area">
-          <section
-            id="previewPostList"
-            class="capture-reply-list"
-            aria-label="게시글"
-          ></section>
-        </div>
-      </section>
-
+        <section class="preview-panel" aria-label="미리보기">
+          <div class="workbench-bar">
+            <div class="quick-controls">
+              <label class="sr-only" for="threadLayout">카드 구성</label>
+              <select id="threadLayout">
+                <option value="separate" selected>개별 카드</option>
+                <option value="merged">하나로 합치기</option>
+              </select>
+              <label class="quote-switch" for="showAllQuotesToggle"
+                ><input
+                  class="switch"
+                  id="showAllQuotesToggle"
+                  type="checkbox"
+                />인용 표시</label
+              >
+              <span
+                id="quoteCountBadge"
+                class="badge hidden"
+                aria-live="polite"
+              ></span>
+            </div>
+            <div class="workbench-tools">
+              <button
+                id="copyTextBtn"
+                type="button"
+                class="btn btn-ghost btn-small"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M8 8h13v13H8zM16 5V3H3v13h2"></path></svg
+                >글 복사
+              </button>
+              <button
+                id="copyHtmlBtn"
+                type="button"
+                class="btn btn-ghost btn-small"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"></path></svg
+                >HTML 복사
+              </button>
+              <button
+                id="previewHtmlBtn"
+                type="button"
+                class="btn btn-ghost btn-small"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7zm13 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0"
+                  ></path></svg
+                >HTML 보기
+              </button>
+              <button
+                id="downloadVideoBtn"
+                type="button"
+                class="btn btn-ghost btn-small hidden"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M12 3v12m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"
+                  ></path></svg
+                ><span>영상 저장</span>
+              </button>
+              <button
+                id="openThreadBtn"
+                type="button"
+                class="btn btn-ghost btn-small hidden"
+              >
+                목록
+              </button>
+              <button
+                id="previewFocusBtn"
+                type="button"
+                class="btn btn-ghost btn-small"
+                aria-pressed="false"
+              >
+                <svg
+                  class="icon"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.75"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6"></path></svg
+                ><span>확대</span>
+              </button>
+            </div>
+          </div>
+          <div class="preview-stage">
+            <div id="captureArea" class="capture-area">
+              <section
+                id="previewPostList"
+                class="capture-reply-list"
+                aria-label="게시글"
+              ></section>
+            </div>
+            <p class="stage-hint">카드를 눌러 바로 편집</p>
+          </div>
+        </section>
+      </div>
       <template id="quoteTemplate">
         <article class="quote-card" aria-label="인용 트윗 원문">
           <header class="quote-head">
@@ -648,7 +937,20 @@
       <template id="communityMediaTemplate">
         <details class="editor-subsection community-media-box">
           <summary>
-            <span>루리웹 영상·이미지 태그 합치기</span>
+            <svg
+              class="icon"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path
+                d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17l5-5 4 4 5-6 4 5M10 8a1.5 1.5 0 1 1-3 0 1.5 1.5 0 1 1 3 0"
+              ></path></svg
+            ><span>루리웹 영상·이미지 태그 합치기</span>
             <small data-media-badge>HTML 복사에 적용</small>
           </summary>
           <div class="editor-subsection-content community-media-content">
@@ -688,21 +990,9 @@
         </details>
       </template>
 
-      <div class="actions">
-        <button id="openStyleBtn" class="btn btn-ghost" type="button">
-          스타일
-        </button>
-        <button id="captureBtn" class="btn btn-accent" type="button">
-          이미지 저장
-        </button>
-      </div>
-      <a id="downloadFallbackLink" class="download-fallback hidden" href="#">
-        다운로드가 시작되지 않으면 다시 저장
-      </a>
-
-      <div
+      <dialog
         id="saveChoice"
-        class="save-choice hidden"
+        class="save-choice"
         role="dialog"
         aria-modal="true"
         aria-labelledby="saveChoiceTitle"
@@ -719,7 +1009,7 @@
           <label for="batchDelivery">여러 장 저장 방식</label>
           <select id="batchDelivery">
             <option value="zip">ZIP 저장</option>
-            <option value="zip-recent">커뮤니티용 ZIP · 최근 추가순</option>
+            <option value="zip-recent">커뮤니티용 ZIP · 최신순</option>
             <option value="images">개별 이미지 저장</option>
           </select>
           <button id="saveSplitBtn" class="btn btn-ghost" type="button">
@@ -732,8 +1022,7 @@
             취소
           </button>
         </div>
-      </div>
-
+      </dialog>
       <dialog
         id="imageDownloads"
         class="image-downloads"
@@ -786,6 +1075,6 @@
     </main>
 
     <script src="./vendor/html2canvas.min.js"></script>
-    <script type="module" src="./app.js?v=quote-controls-20261210"></script>
+    <script type="module" src="./app.js?v=studio-redesign-20261212"></script>
   </body>
 </html>

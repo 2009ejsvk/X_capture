@@ -1,4 +1,4 @@
-import { fetchWithTimeout } from "./http.js?v=quote-controls-20261210";
+import { fetchWithTimeout } from "./http.js?v=studio-redesign-20261212";
 
 export function parseOembedHtml(html) {
   const parser = new DOMParser();

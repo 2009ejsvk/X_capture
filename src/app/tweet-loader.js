@@ -2,26 +2,26 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=quote-controls-20261210";
+} from "../domain/tweet-model.js?v=studio-redesign-20261212";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=quote-controls-20261210";
+} from "../media.js?v=studio-redesign-20261212";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=quote-controls-20261210";
+} from "../utils.js?v=studio-redesign-20261212";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=quote-controls-20261210";
+} from "../twitter-api.js?v=studio-redesign-20261212";
 
 async function normalizeReplyParents(replyParentMetas, options = {}) {
   return await Promise.all(
