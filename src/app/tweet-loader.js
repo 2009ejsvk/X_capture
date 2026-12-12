@@ -2,26 +2,38 @@ import {
   MAX_REPLY_PARENTS,
   createReplyParentState,
   hasRenderableReply,
-} from "../domain/tweet-model.js?v=studio-redesign-20261212";
+} from "../domain/tweet-model.js?v=mixed-media-export-20261212";
 import {
   clearImageSourceCache,
   normalizeMediaItems,
   toDisplayImageSrc,
   toDisplayImageSrcs,
-} from "../media.js?v=studio-redesign-20261212";
+} from "../media.js?v=mixed-media-export-20261212";
 import {
   formatDateLabel,
   normalizeHandle,
   normalizeUrl,
   parseHandle,
   sanitizeFetchedTweetText,
-} from "../utils.js?v=studio-redesign-20261212";
+} from "../utils.js?v=mixed-media-export-20261212";
 import {
   fetchTweetFromOembed,
   fetchTweetFromVx,
   formatOembedError,
   parseOembedHtml,
-} from "../twitter-api.js?v=studio-redesign-20261212";
+} from "../twitter-api.js?v=mixed-media-export-20261212";
+
+function markVideoThumbnailItems(items, isVideoThumbnailOnly) {
+  const list = Array.isArray(items) ? items : [];
+  if (!isVideoThumbnailOnly) {
+    return list;
+  }
+  return list.map((item) =>
+    typeof item === "string"
+      ? { src: item, visible: true, isVideoThumbnail: true }
+      : { ...item, isVideoThumbnail: true },
+  );
+}
 
 async function normalizeReplyParents(replyParentMetas, options = {}) {
   return await Promise.all(
@@ -35,9 +47,10 @@ async function normalizeReplyParents(replyParentMetas, options = {}) {
             options,
           ),
           toDisplayImageSrcs(
-            Array.isArray(normalizedMeta.imageUrls)
-              ? normalizedMeta.imageUrls
-              : [],
+            markVideoThumbnailItems(
+              normalizedMeta.imageUrls,
+              normalizedMeta.videoThumbnailOnly,
+            ),
             options,
           ),
         ]);
@@ -99,6 +112,8 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
   clearImageSourceCache();
   let imageUrls = [];
   let videoUrls = [];
+  let videoThumbnailOnly = false;
+  let videoInsertIndex = null;
   let profileImageUrl = "";
   let quoteMeta = null;
   let replyParentMetas = [];
@@ -149,9 +164,13 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
       }
       if (Array.isArray(vxMeta.imageUrls) && vxMeta.imageUrls.length) {
         imageUrls = vxMeta.imageUrls;
+        videoThumbnailOnly = Boolean(vxMeta.videoThumbnailOnly);
       }
       if (Array.isArray(vxMeta.videoUrls) && vxMeta.videoUrls.length) {
         videoUrls = vxMeta.videoUrls;
+      }
+      if (Number.isInteger(vxMeta.videoInsertIndex)) {
+        videoInsertIndex = vxMeta.videoInsertIndex;
       }
       if (vxMeta.authorName) {
         patch.authorName = vxMeta.authorName;
@@ -199,7 +218,11 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     });
     profileImageUrl = fallback.profileImageUrl || "";
     imageUrls = Array.isArray(fallback.imageUrls) ? fallback.imageUrls : [];
+    videoThumbnailOnly = Boolean(fallback.videoThumbnailOnly);
     videoUrls = Array.isArray(fallback.videoUrls) ? fallback.videoUrls : [];
+    videoInsertIndex = Number.isInteger(fallback.videoInsertIndex)
+      ? fallback.videoInsertIndex
+      : null;
     quoteMeta = fallback.quote || null;
     replyParentMetas = Array.isArray(fallback.replyParents)
       ? fallback.replyParents
@@ -214,7 +237,10 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
         quoteMeta ? quoteMeta.authorProfileImageUrl : "",
         options,
       ),
-      toDisplayImageSrcs(imageUrls, options),
+      toDisplayImageSrcs(
+        markVideoThumbnailItems(imageUrls, videoThumbnailOnly),
+        options,
+      ),
       toDisplayImageSrcs(
         quoteMeta && Array.isArray(quoteMeta.imageUrls)
           ? quoteMeta.imageUrls
@@ -230,6 +256,7 @@ export async function loadTweetFromUrl(tweetUrl, options = {}) {
     profileImageRemoteUrl: String(profileImageUrl || "").trim(),
     imageDataUrls: normalizeMediaItems(mainImages),
     videoUrls: Array.isArray(videoUrls) ? videoUrls : [],
+    videoInsertIndex,
     quoteAuthorName: quoteMeta ? quoteMeta.authorName || "" : "",
     quoteAuthorHandle: quoteMeta ? quoteMeta.authorHandle || "" : "",
     quoteAuthorProfileImageSrc: quoteMeta ? quoteAuthorProfileImageSrc : "",

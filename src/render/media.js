@@ -1,4 +1,4 @@
-import { getVisibleMediaSrcs } from "../media.js?v=studio-redesign-20261212";
+import { getVisibleMediaSrcs } from "../media.js?v=mixed-media-export-20261212";
 
 export function populateTweetMedia(container, mediaItems, altPrefix, layout) {
   container.innerHTML = "";

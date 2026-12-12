@@ -1,4 +1,4 @@
-import { parseCommunityMediaTags } from "../capture/html-export.js?v=studio-redesign-20261212";
+import { parseCommunityMediaTags } from "../capture/html-export.js?v=mixed-media-export-20261212";
 
 export function createCommunityMediaEditor(
   template,

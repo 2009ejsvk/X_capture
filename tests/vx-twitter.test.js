@@ -521,3 +521,97 @@ test("fetchTweetFromVx prefers the original post time for a retweet", async (t) 
   assert.match(result.tweetDate, /^2025-08-04/);
   assert.equal(result.authorName, "Original");
 });
+
+test("fetchTweetFromVx preserves photos and video order for mixed image+video posts", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    if (!String(resource).includes("api.fxtwitter.com")) {
+      return jsonResponse({}, 404);
+    }
+    return jsonResponse({
+      tweet: {
+        id: "777777777",
+        user_name: "Mixed Media",
+        user_screen_name: "mixed_media",
+        text: "photo and video",
+        media: {
+          all: [
+            { type: "photo", url: "https://pbs.twimg.com/media/first.jpg" },
+            {
+              type: "video",
+              thumbnail_url:
+                "https://pbs.twimg.com/ext_tw_video_thumb/777/thumb.jpg",
+              variants: [
+                {
+                  url: "https://video.twimg.com/ext_tw_video/777/clip.mp4",
+                  content_type: "video/mp4",
+                  bitrate: 2176000,
+                },
+              ],
+            },
+            { type: "photo", url: "https://pbs.twimg.com/media/second.jpg" },
+          ],
+        },
+      },
+    });
+  };
+
+  const result = await fetchTweetFromVx("777777777", { timeoutMs: 0 });
+  assert.deepEqual(result.imageUrls, [
+    "https://pbs.twimg.com/media/first.jpg",
+    "https://pbs.twimg.com/media/second.jpg",
+  ]);
+  assert.deepEqual(result.videoUrls, [
+    "https://video.twimg.com/ext_tw_video/777/clip.mp4",
+  ]);
+  assert.equal(result.videoThumbnailOnly, false);
+  assert.equal(result.videoInsertIndex, 1);
+});
+
+test("fetchTweetFromVx marks video-only fallback thumbnails with videoThumbnailOnly", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    if (!String(resource).includes("api.fxtwitter.com")) {
+      return jsonResponse({}, 404);
+    }
+    return jsonResponse({
+      tweet: {
+        id: "888888888",
+        user_name: "Video Only",
+        user_screen_name: "video_only",
+        text: "only video",
+        media: {
+          all: [
+            {
+              type: "video",
+              thumbnail_url:
+                "https://pbs.twimg.com/ext_tw_video_thumb/888/thumb.jpg",
+              variants: [
+                {
+                  url: "https://video.twimg.com/ext_tw_video/888/clip.mp4",
+                  content_type: "video/mp4",
+                  bitrate: 2176000,
+                },
+              ],
+            },
+          ],
+        },
+      },
+    });
+  };
+
+  const result = await fetchTweetFromVx("888888888", { timeoutMs: 0 });
+  assert.deepEqual(result.imageUrls, [
+    "https://pbs.twimg.com/ext_tw_video_thumb/888/thumb.jpg",
+  ]);
+  assert.equal(result.videoThumbnailOnly, true);
+  assert.equal(result.videoInsertIndex, null);
+});

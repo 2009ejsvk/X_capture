@@ -1,32 +1,32 @@
 import {
   captureElementsAsImages,
   waitForCaptureImages,
-} from "./src/capture.js?v=studio-redesign-20261212";
-import { createCaptureFilename } from "./src/capture/filename.js?v=studio-redesign-20261212";
-import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=studio-redesign-20261212";
-import { planTargetPages } from "./src/capture/pages.js?v=studio-redesign-20261212";
+} from "./src/capture.js?v=mixed-media-export-20261212";
+import { createCaptureFilename } from "./src/capture/filename.js?v=mixed-media-export-20261212";
+import { buildTweetHtmlExport } from "./src/capture/html-export.js?v=mixed-media-export-20261212";
+import { planTargetPages } from "./src/capture/pages.js?v=mixed-media-export-20261212";
 import {
   enhanceSelectAsChips,
   syncChips,
-} from "./src/app/chips.js?v=studio-redesign-20261212";
-import { getElements } from "./src/app/elements.js?v=studio-redesign-20261212";
+} from "./src/app/chips.js?v=mixed-media-export-20261212";
+import { getElements } from "./src/app/elements.js?v=mixed-media-export-20261212";
 import {
   getTweetUrls,
   loadTweetBatch,
-} from "./src/app/tweet-loader.js?v=studio-redesign-20261212";
-import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=studio-redesign-20261212";
+} from "./src/app/tweet-loader.js?v=mixed-media-export-20261212";
+import { normalizeCaptureSettings } from "./src/domain/capture-settings.js?v=mixed-media-export-20261212";
 import {
   createInitialState,
   createPost,
   hasPostEdits,
   restorePostDraft,
-} from "./src/domain/tweet-model.js?v=studio-redesign-20261212";
+} from "./src/domain/tweet-model.js?v=mixed-media-export-20261212";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaLayout,
   normalizeMediaItems,
-} from "./src/media.js?v=studio-redesign-20261212";
-import { createRenderer } from "./src/render.js?v=studio-redesign-20261212";
+} from "./src/media.js?v=mixed-media-export-20261212";
+import { createRenderer } from "./src/render.js?v=mixed-media-export-20261212";
 
 (function () {
   const LEGACY_DRAFT_KEY = "x-capture:draft:v1";

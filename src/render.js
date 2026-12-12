@@ -1,7 +1,7 @@
 import {
   normalizeHandle,
   toDisplayText,
-} from "./utils.js?v=studio-redesign-20261212";
+} from "./utils.js?v=mixed-media-export-20261212";
 import {
   isGameCaptureFontFamily,
   normalizeCaptureGameFontScope,
@@ -11,21 +11,21 @@ import {
   normalizeCaptureOutlineColor,
   normalizeCaptureOutlineWidth,
   normalizeStylePreset,
-} from "./domain/capture-settings.js?v=studio-redesign-20261212";
+} from "./domain/capture-settings.js?v=mixed-media-export-20261212";
 import {
   getVisibleMediaSrcs,
   normalizeMediaItems,
-} from "./media.js?v=studio-redesign-20261212";
+} from "./media.js?v=mixed-media-export-20261212";
 import {
   formatQuoteText,
   getVisiblePostQuote,
   hasQuoteContent,
-} from "./domain/tweet-model.js?v=studio-redesign-20261212";
-import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=studio-redesign-20261212";
-import { createMediaSelector } from "./render/media-selector.js?v=studio-redesign-20261212";
-import { populateTweetMedia } from "./render/media.js?v=studio-redesign-20261212";
-import { createTweetCard } from "./render/tweet-card.js?v=studio-redesign-20261212";
-import { renderTextWithLinks } from "./render/text.js?v=studio-redesign-20261212";
+} from "./domain/tweet-model.js?v=mixed-media-export-20261212";
+import { createCommunityMediaEditor } from "./render/community-media-editor.js?v=mixed-media-export-20261212";
+import { createMediaSelector } from "./render/media-selector.js?v=mixed-media-export-20261212";
+import { populateTweetMedia } from "./render/media.js?v=mixed-media-export-20261212";
+import { createTweetCard } from "./render/tweet-card.js?v=mixed-media-export-20261212";
+import { renderTextWithLinks } from "./render/text.js?v=mixed-media-export-20261212";
 
 export function createRenderer(elements, state, options) {
   let selectedPost = null;

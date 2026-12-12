@@ -7,13 +7,13 @@ import {
   pickFirstNonEmpty,
   sanitizeFetchedTweetText,
   stripLeadingReplyMentions,
-} from "../utils.js?v=studio-redesign-20261212";
-import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=studio-redesign-20261212";
+} from "../utils.js?v=mixed-media-export-20261212";
+import { MAX_REPLY_PARENTS } from "../domain/tweet-model.js?v=mixed-media-export-20261212";
 import {
   MAX_MEDIA_ITEMS,
   normalizeMediaItems,
-} from "../media.js?v=studio-redesign-20261212";
-import { fetchWithTimeout } from "./http.js?v=studio-redesign-20261212";
+} from "../media.js?v=mixed-media-export-20261212";
+import { fetchWithTimeout } from "./http.js?v=mixed-media-export-20261212";
 
 function pickVxRawDate(payload) {
   if (!payload || typeof payload !== "object") {
@@ -832,6 +832,7 @@ function normalizeReplyParentMeta(payload) {
     return null;
   }
 
+  const mediaMeta = inspectVxMedia(payload);
   const normalized = normalizeQuoteMeta(payload);
   if (normalized) {
     const replyText = sanitizeFetchedTweetText(
@@ -842,6 +843,8 @@ function normalizeReplyParentMeta(payload) {
       ...normalized,
       text: replyText,
       translationText: "",
+      videoThumbnailOnly: mediaMeta.videoThumbnailOnly,
+      videoInsertIndex: mediaMeta.videoInsertIndex,
     };
   }
 
@@ -876,14 +879,32 @@ function isImageLikeUrl(url) {
   );
 }
 
-function pickVxImages(payload) {
+function inspectVxMedia(payload) {
+  if (!payload || typeof payload !== "object") {
+    return {
+      images: [],
+      videoThumbnail: "",
+      videoInsertIndex: null,
+      videoThumbnailOnly: false,
+    };
+  }
+
   const images = [];
+  const seenImages = new Set();
+  const pushImage = (value) => {
+    const url = String(value || "").trim();
+    if (!url || seenImages.has(url)) {
+      return;
+    }
+    seenImages.add(url);
+    images.push(url);
+  };
+
   let videoThumbnail = "";
+  let videoInsertIndex = null;
 
   const mediaEntries =
-    payload && payload.media && Array.isArray(payload.media.all)
-      ? payload.media.all
-      : [];
+    payload.media && Array.isArray(payload.media.all) ? payload.media.all : [];
 
   if (mediaEntries.length) {
     for (const media of mediaEntries) {
@@ -903,12 +924,21 @@ function pickVxImages(payload) {
       ]);
 
       if ((mediaType === "photo" || mediaType === "image") && mediaUrl) {
-        images.push(mediaUrl);
+        pushImage(mediaUrl);
         continue;
       }
 
-      if (!videoThumbnail && (mediaType === "video" || mediaType === "gif")) {
-        videoThumbnail = thumbnail || mediaUrl;
+      if (
+        mediaType === "video" ||
+        mediaType === "gif" ||
+        mediaType === "animated_gif"
+      ) {
+        if (videoInsertIndex === null) {
+          videoInsertIndex = images.length;
+        }
+        if (!videoThumbnail) {
+          videoThumbnail = thumbnail || mediaUrl;
+        }
       }
     }
   }
@@ -919,17 +949,26 @@ function pickVxImages(payload) {
         continue;
       }
 
-      if (media.type === "image" && (media.url || media.thumbnail_url)) {
-        images.push(media.url || media.thumbnail_url);
+      const mediaType = String(media.type || "").toLowerCase();
+      if (
+        (mediaType === "image" || mediaType === "photo") &&
+        (media.url || media.thumbnail_url)
+      ) {
+        pushImage(media.url || media.thumbnail_url);
         continue;
       }
 
       if (
-        !videoThumbnail &&
-        (media.type === "video" || media.type === "gif") &&
-        media.thumbnail_url
+        mediaType === "video" ||
+        mediaType === "gif" ||
+        mediaType === "animated_gif"
       ) {
-        videoThumbnail = media.thumbnail_url;
+        if (videoInsertIndex === null) {
+          videoInsertIndex = images.length;
+        }
+        if (!videoThumbnail && media.thumbnail_url) {
+          videoThumbnail = media.thumbnail_url;
+        }
       }
     }
   }
@@ -939,8 +978,7 @@ function pickVxImages(payload) {
     Array.isArray(payload.mediaURLs) &&
     payload.mediaURLs.length
   ) {
-    const imageLikes = payload.mediaURLs.filter((url) => isImageLikeUrl(url));
-    images.push(...imageLikes);
+    payload.mediaURLs.filter((url) => isImageLikeUrl(url)).forEach(pushImage);
   }
 
   if (
@@ -948,8 +986,7 @@ function pickVxImages(payload) {
     Array.isArray(payload.imageURLs) &&
     payload.imageURLs.length
   ) {
-    const imageLikes = payload.imageURLs.filter((url) => isImageLikeUrl(url));
-    images.push(...imageLikes);
+    payload.imageURLs.filter((url) => isImageLikeUrl(url)).forEach(pushImage);
   }
 
   if (
@@ -963,18 +1000,28 @@ function pickVxImages(payload) {
         media && media.media_url,
       ]);
       if (mediaUrl) {
-        images.push(mediaUrl);
+        pushImage(mediaUrl);
       }
     }
   }
 
+  let videoThumbnailOnly = false;
   if (!images.length && videoThumbnail) {
-    images.push(videoThumbnail);
+    pushImage(videoThumbnail);
+    videoThumbnailOnly = true;
   }
 
-  return [
-    ...new Set(images.map((url) => String(url || "").trim()).filter(Boolean)),
-  ].slice(0, MAX_MEDIA_ITEMS);
+  return {
+    images: images.slice(0, MAX_MEDIA_ITEMS),
+    videoThumbnail,
+    videoInsertIndex:
+      !videoThumbnailOnly && images.length > 0 ? videoInsertIndex : null,
+    videoThumbnailOnly,
+  };
+}
+
+function pickVxImages(payload) {
+  return inspectVxMedia(payload).images;
 }
 
 function isMp4VideoUrl(url) {
@@ -1084,8 +1131,10 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
   if (retweetTextMatch) {
     tweetText = retweetTextMatch[2] || tweetText;
   }
-  const imageUrlsFromContent = pickVxImages(contentPayload);
-  const imageUrlsFromPayload = pickVxImages(payload);
+  const mediaFromContent = inspectVxMedia(contentPayload);
+  const mediaFromPayload = inspectVxMedia(payload);
+  const imageUrlsFromContent = mediaFromContent.images;
+  const imageUrlsFromPayload = mediaFromPayload.images;
   tweetText = sanitizeFetchedTweetText(tweetText, {
     stripShortLinks:
       imageUrlsFromContent.length > 0 || imageUrlsFromPayload.length > 0,
@@ -1150,9 +1199,10 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
       replyParents.push(meta);
     });
 
-  const resolvedImageUrls = imageUrlsFromContent.length
-    ? imageUrlsFromContent
-    : imageUrlsFromPayload;
+  const resolvedMedia = imageUrlsFromContent.length
+    ? mediaFromContent
+    : mediaFromPayload;
+  const resolvedImageUrls = resolvedMedia.images;
   const videoUrlsFromContent = pickVxVideos(contentPayload);
   const videoUrlsFromPayload = pickVxVideos(payload);
   const quoteVideoUrls = pickVxVideos(quotePayload);
@@ -1164,6 +1214,14 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
       ...quoteVideoUrls,
     ]),
   ];
+  const hasOwnVideo =
+    videoUrlsFromContent.length > 0 || videoUrlsFromPayload.length > 0;
+  const resolvedVideoInsertIndex =
+    !resolvedMedia.videoThumbnailOnly &&
+    hasOwnVideo &&
+    Number.isInteger(resolvedMedia.videoInsertIndex)
+      ? resolvedMedia.videoInsertIndex
+      : null;
   const resolvedTweetText = replyParents.length
     ? sanitizeFetchedTweetText(stripLeadingReplyMentions(tweetText), {
         stripShortLinks: resolvedImageUrls.length > 0,
@@ -1183,6 +1241,8 @@ export async function fetchTweetFromVx(tweetId, options = {}) {
       pickVxProfileImage(contentPayload) || retweeterProfileImageUrl,
     imageUrls: resolvedImageUrls,
     videoUrls: resolvedVideoUrls,
+    videoThumbnailOnly: resolvedMedia.videoThumbnailOnly,
+    videoInsertIndex: resolvedVideoInsertIndex,
     replyCount: formatCountLabel(replyCountRaw),
     retweetCount: formatCountLabel(
       combineRepostCounts(retweetCountRaw, quoteCountRaw),

@@ -1,9 +1,15 @@
-import { fetchWithTimeout } from "./services/http.js?v=studio-redesign-20261212";
+import { fetchWithTimeout } from "./services/http.js?v=mixed-media-export-20261212";
 
 const imageSourceCache = new Map();
 const displayToRemoteUrl = new Map();
 
 export const DEFAULT_MEDIA_LAYOUT = "vertical";
+
+export function isVideoThumbnailUrl(url) {
+  return /\/(?:ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb|media_video_thumb)\//i.test(
+    String(url || ""),
+  );
+}
 
 export function normalizeMediaLayout(layout) {
   return ["row", "grid", "five"].includes(layout)
@@ -35,6 +41,7 @@ export function normalizeMediaItems(items) {
         src,
         visible: item.visible !== false,
         ...(remoteUrl ? { remoteUrl } : {}),
+        ...(item.isVideoThumbnail ? { isVideoThumbnail: true } : {}),
       };
     })
     .filter((item) => {
@@ -138,26 +145,28 @@ export async function toDisplayImageSrc(imageUrl, options = {}) {
 }
 
 export async function toDisplayImageSrcs(imageUrls, options = {}) {
-  const uniqueUrls = normalizeMediaItems(imageUrls)
-    .map((item) => item.src)
-    .slice(0, MAX_MEDIA_ITEMS);
+  const items = normalizeMediaItems(imageUrls).slice(0, MAX_MEDIA_ITEMS);
 
-  if (!uniqueUrls.length) {
+  if (!items.length) {
     return [];
   }
 
   const converted = await Promise.all(
-    uniqueUrls.map(async (url) => {
-      const displaySrc = await toDisplayImageSrc(url, options);
+    items.map(async (item) => {
+      const displaySrc = await toDisplayImageSrc(item.src, options);
       if (!displaySrc) {
         return null;
       }
+      const remoteUrl =
+        item.remoteUrl ||
+        (displaySrc !== item.src && /^https?:\/\//i.test(item.src)
+          ? item.src
+          : "");
       return {
         src: displaySrc,
-        visible: true,
-        ...(displaySrc !== url && /^https?:\/\//i.test(url)
-          ? { remoteUrl: url }
-          : {}),
+        visible: item.visible,
+        ...(remoteUrl ? { remoteUrl } : {}),
+        ...(item.isVideoThumbnail ? { isVideoThumbnail: true } : {}),
       };
     }),
   );

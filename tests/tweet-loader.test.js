@@ -226,3 +226,92 @@ test("batch loading keeps the given order and reports failures without traversin
     [3, 3],
   ]);
 });
+
+test("loadTweetFromUrl tags video-only thumbnails and preserves mixed photo+video order", async (t) => {
+  const originalFetch = globalThis.fetch;
+  t.after(() => {
+    globalThis.fetch = originalFetch;
+  });
+
+  globalThis.fetch = async (resource) => {
+    const url = String(resource);
+    if (!url.includes("api.fxtwitter.com")) {
+      return jsonResponse({}, 404);
+    }
+
+    if (url.includes("4444444444")) {
+      return jsonResponse({
+        tweet: {
+          tweetID: "4444444444",
+          user_screen_name: "video_only",
+          text: "video only",
+          media: {
+            all: [
+              {
+                type: "video",
+                thumbnail_url:
+                  "https://pbs.twimg.com/ext_tw_video_thumb/444/thumb.jpg",
+                variants: [
+                  {
+                    url: "https://video.twimg.com/ext_tw_video/444/clip.mp4",
+                    content_type: "video/mp4",
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      });
+    }
+
+    return jsonResponse({
+      tweet: {
+        tweetID: "5555555555",
+        user_screen_name: "mixed",
+        text: "mixed media",
+        media: {
+          all: [
+            { type: "photo", url: "https://pbs.twimg.com/media/one.jpg" },
+            {
+              type: "video",
+              thumbnail_url:
+                "https://pbs.twimg.com/ext_tw_video_thumb/555/thumb.jpg",
+              variants: [
+                {
+                  url: "https://video.twimg.com/ext_tw_video/555/clip.mp4",
+                  content_type: "video/mp4",
+                },
+              ],
+            },
+            { type: "photo", url: "https://pbs.twimg.com/media/two.jpg" },
+          ],
+        },
+      },
+    });
+  };
+
+  const videoOnly = await loadTweetFromUrl(
+    "https://x.com/video_only/status/4444444444",
+    { timeoutMs: 0 },
+  );
+  assert.deepEqual(videoOnly.patch.imageDataUrls, [
+    {
+      src: "https://pbs.twimg.com/ext_tw_video_thumb/444/thumb.jpg",
+      visible: true,
+      isVideoThumbnail: true,
+    },
+  ]);
+  assert.equal(videoOnly.patch.videoInsertIndex, null);
+
+  const mixed = await loadTweetFromUrl(
+    "https://x.com/mixed/status/5555555555",
+    {
+      timeoutMs: 0,
+    },
+  );
+  assert.deepEqual(mixed.patch.imageDataUrls, [
+    { src: "https://pbs.twimg.com/media/one.jpg", visible: true },
+    { src: "https://pbs.twimg.com/media/two.jpg", visible: true },
+  ]);
+  assert.equal(mixed.patch.videoInsertIndex, 1);
+});

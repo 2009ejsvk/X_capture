@@ -207,7 +207,11 @@ test("parseCommunityMediaTags takes the first uploaded media in Ruliweb HTML", (
     posts: [
       createPost({
         imageDataUrls: [
-          { src: "https://pbs.twimg.com/media/thumb-only.jpg", visible: true },
+          {
+            src: "https://pbs.twimg.com/ext_tw_video_thumb/123/thumb-only.jpg",
+            visible: true,
+            isVideoThumbnail: true,
+          },
         ],
         communityMediaHtml: ruliwebSnippet,
       }),
@@ -220,8 +224,106 @@ test("parseCommunityMediaTags takes the first uploaded media in Ruliweb HTML", (
     /<video[^>]*src="https:\/\/i1\.ruliweb\.com\/ori\/26\/12\/09\/1a258e4df095a0975\.mp4"/,
   );
   assert.doesNotMatch(result.html, /sample\.png/);
-  // 커뮤니티 업로드 미디어가 지정되면 기존 기본 썸네일과 중복되지 않는다.
+  // 동영상만 있는 글에서 자동 추출된 영상 썸네일은 동영상 태그와 중복되지 않는다.
   assert.doesNotMatch(result.html, /thumb-only\.jpg/);
+});
+
+test("Ruliweb video embeds alongside remaining visible photos in mixed tweets", () => {
+  const result = buildTweetHtmlExport({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        mediaLayout: "vertical",
+        videoInsertIndex: 1,
+        imageDataUrls: [
+          { src: "https://pbs.twimg.com/media/photo-one.jpg", visible: true },
+          {
+            src: "https://pbs.twimg.com/media/photo-hidden.jpg",
+            visible: false,
+          },
+          { src: "https://pbs.twimg.com/media/photo-two.jpg", visible: true },
+        ],
+        communityMediaHtml:
+          '<video src="https://i1.ruliweb.com/ori/26/12/12/clip.mp4"></video>',
+      }),
+    ],
+  });
+
+  assert.equal(result.communityMediaCount, 1);
+  assert.match(
+    result.html,
+    /photo-one\.jpg[\s\S]*<video[^>]*src="https:\/\/i1\.ruliweb\.com\/ori\/26\/12\/12\/clip\.mp4"[\s\S]*photo-two\.jpg/,
+  );
+  assert.doesNotMatch(result.html, /photo-hidden\.jpg/);
+});
+
+test("Ruliweb video placement respects videoInsertIndex at start, end, and grid layouts", () => {
+  const photos = [
+    { src: "https://pbs.twimg.com/media/first.jpg", visible: true },
+    { src: "https://pbs.twimg.com/media/second.jpg", visible: true },
+  ];
+  const video = '<video src="https://example.com/clip.mp4"></video>';
+
+  const videoFirst = buildTweetHtmlSnippet({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        mediaLayout: "vertical",
+        videoInsertIndex: 0,
+        imageDataUrls: photos,
+        communityMediaHtml: video,
+      }),
+    ],
+  });
+  assert.match(videoFirst, /clip\.mp4[\s\S]*first\.jpg[\s\S]*second\.jpg/);
+
+  const videoLast = buildTweetHtmlSnippet({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        mediaLayout: "vertical",
+        videoInsertIndex: 2,
+        imageDataUrls: photos,
+        communityMediaHtml: video,
+      }),
+    ],
+  });
+  assert.match(videoLast, /first\.jpg[\s\S]*second\.jpg[\s\S]*clip\.mp4/);
+
+  const gridMid = buildTweetHtmlSnippet({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        mediaLayout: "grid",
+        videoInsertIndex: 1,
+        imageDataUrls: photos,
+        communityMediaHtml: video,
+      }),
+    ],
+  });
+  assert.match(gridMid, /first\.jpg[\s\S]*second\.jpg[\s\S]*clip\.mp4/);
+});
+
+test("local data-URL video thumbnail flagged with isVideoThumbnail is omitted when Ruliweb video is set", () => {
+  const result = buildTweetHtmlExport({
+    ...createInitialState(),
+    posts: [
+      createPost({
+        imageDataUrls: [
+          {
+            src: "data:image/png;base64,iVBORw0KGgo=",
+            visible: true,
+            isVideoThumbnail: true,
+          },
+        ],
+        communityMediaHtml:
+          '<video src="https://example.com/clip.mp4"></video>',
+      }),
+    ],
+  });
+
+  assert.equal(result.omittedLocalImages, 0);
+  assert.match(result.html, /clip\.mp4/);
 });
 
 test("community media extraction follows document order and recognizes video sources", () => {

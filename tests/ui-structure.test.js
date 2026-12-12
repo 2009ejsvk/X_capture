@@ -304,7 +304,7 @@ test("every local module import shares one cache-busting token", () => {
   assert.equal(tokens.size, 1, `mixed tokens: ${[...tokens].join(", ")}`);
 
   const [token] = [...tokens];
-  assert.equal(token, "studio-redesign-20261212");
+  assert.equal(token, "mixed-media-export-20261212");
   assert.ok(html.includes(`src="./app.js?v=${token}"`));
   assert.ok(html.includes(`href="./styles.css?v=${token}"`));
 });

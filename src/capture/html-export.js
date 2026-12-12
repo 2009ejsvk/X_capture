@@ -1,20 +1,21 @@
-import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=studio-redesign-20261212";
+import { normalizeCaptureFontSize } from "../domain/capture-settings.js?v=mixed-media-export-20261212";
 import {
   formatQuoteText,
   getVisiblePostQuote,
-} from "../domain/tweet-model.js?v=studio-redesign-20261212";
+} from "../domain/tweet-model.js?v=mixed-media-export-20261212";
 import {
   getVisibleMediaItems,
+  isVideoThumbnailUrl,
   normalizeMediaLayout,
   resolveRemoteImageUrl,
-} from "../media.js?v=studio-redesign-20261212";
-import { resolveSourceMeta } from "../render/source-meta.js?v=studio-redesign-20261212";
-import { tokenizeTextLinks } from "../render/text.js?v=studio-redesign-20261212";
-import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=studio-redesign-20261212";
+} from "../media.js?v=mixed-media-export-20261212";
+import { resolveSourceMeta } from "../render/source-meta.js?v=mixed-media-export-20261212";
+import { tokenizeTextLinks } from "../render/text.js?v=mixed-media-export-20261212";
+import { tweetActionIconPaths } from "../render/tweet-action-icons.js?v=mixed-media-export-20261212";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=studio-redesign-20261212";
+} from "../utils.js?v=mixed-media-export-20261212";
 
 const FONT_STACK =
   "-apple-system,BlinkMacSystemFont,'Noto Sans KR','Malgun Gothic',sans-serif";
@@ -52,6 +53,18 @@ function toExportImageUrl(value, fallbackRemoteUrl = "") {
   }
   const remoteUrl = resolveRemoteImageUrl(value);
   return isSafeHttpUrl(remoteUrl) ? remoteUrl : "";
+}
+
+function isVideoThumbnailItem(item) {
+  if (!item || typeof item !== "object") {
+    return isVideoThumbnailUrl(item);
+  }
+  if (item.isVideoThumbnail === true) {
+    return true;
+  }
+  const src = String(item.src || "").trim();
+  const remoteUrl = String(item.remoteUrl || "").trim();
+  return isVideoThumbnailUrl(toExportImageUrl(src, remoteUrl) || src);
 }
 
 export function parseCommunityMediaTags(rawInput) {
@@ -269,6 +282,80 @@ function renderQuoteHtml(state, tracker) {
   return `<div style="border:1px solid ${CARD_BORDER};border-radius:14px;padding:12px 14px;margin-bottom:14px;">${headHtml}${textHtml}${mediaHtml}</div>`;
 }
 
+function renderPostMediaHtml(post, communityMediaItems, tracker) {
+  const mediaItems = post.media || [];
+  if (!communityMediaItems.length) {
+    return renderMediaHtml(
+      mediaItems,
+      post.mediaLayout,
+      "트윗 이미지",
+      tracker,
+    );
+  }
+
+  const communityHtml = renderCommunityMediaHtml(communityMediaItems);
+  const hasCommunityVideo = communityMediaItems.some(
+    (item) => item.type === "video",
+  );
+  if (!hasCommunityVideo) {
+    return communityHtml;
+  }
+
+  // 동영상만 있는 글에서 자동 추출된 영상 썸네일만 제거하고, 함께 첨부된 실제 사진은 유지한다.
+  const remainingPhotos = mediaItems.filter(
+    (item) => !isVideoThumbnailItem(item),
+  );
+  if (!remainingPhotos.length) {
+    return communityHtml;
+  }
+
+  const normalizedLayout = normalizeMediaLayout(post.mediaLayout);
+  const insertIndex = Number.isInteger(post.videoInsertIndex)
+    ? Math.min(Math.max(post.videoInsertIndex, 0), remainingPhotos.length)
+    : 0;
+
+  if (insertIndex === 0) {
+    return (
+      communityHtml +
+      renderMediaHtml(remainingPhotos, post.mediaLayout, "트윗 이미지", tracker)
+    );
+  }
+
+  if (insertIndex >= remainingPhotos.length) {
+    return (
+      renderMediaHtml(
+        remainingPhotos,
+        post.mediaLayout,
+        "트윗 이미지",
+        tracker,
+      ) + communityHtml
+    );
+  }
+
+  if (normalizedLayout === "vertical") {
+    return (
+      renderMediaHtml(
+        remainingPhotos.slice(0, insertIndex),
+        "vertical",
+        "트윗 이미지",
+        tracker,
+      ) +
+      communityHtml +
+      renderMediaHtml(
+        remainingPhotos.slice(insertIndex),
+        "vertical",
+        "트윗 이미지",
+        tracker,
+      )
+    );
+  }
+
+  return (
+    renderMediaHtml(remainingPhotos, post.mediaLayout, "트윗 이미지", tracker) +
+    communityHtml
+  );
+}
+
 function renderPostBlockHtml(post, options = {}) {
   const {
     compactHeader = false,
@@ -276,7 +363,7 @@ function renderPostBlockHtml(post, options = {}) {
     showFooter = true,
     isContinuation = false,
     quoteHtml = "",
-    communityMediaHtml = "",
+    communityMediaItems = [],
     bodyFontPx = BODY_FONT_PX.xlarge,
     tracker = null,
     metricsPost = post,
@@ -287,16 +374,7 @@ function renderPostBlockHtml(post, options = {}) {
   const initialSeed = displayName || handle.replace(/^@/, "") || "X";
   const text = String(post.text || "").trim();
   const translation = String(post.translationText || "").trim();
-  // 사용자가 커뮤니티에 직접 올린 태그(<video>/<img ...>)를 입력했으면
-  // 각 글의 기본 썸네일/이미지 대신 해당 미디어를 카드 안에 삽입한다.
-  const mediaHtml = communityMediaHtml
-    ? communityMediaHtml
-    : renderMediaHtml(
-        post.media || [],
-        post.mediaLayout,
-        "트윗 이미지",
-        tracker,
-      );
+  const mediaHtml = renderPostMediaHtml(post, communityMediaItems, tracker);
 
   const headHtml = compactHeader
     ? ""
@@ -363,7 +441,7 @@ export function buildTweetHtmlExport(state = {}, target) {
       quoteHtml: post.quoteState
         ? renderQuoteHtml(post.quoteState, tracker)
         : "",
-      communityMediaHtml: renderCommunityMediaHtml(items),
+      communityMediaItems: items,
       bodyFontPx,
       tracker,
     });

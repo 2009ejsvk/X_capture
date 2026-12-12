@@ -1,13 +1,13 @@
-import { getVisibleMediaSrcs } from "../media.js?v=studio-redesign-20261212";
+import { getVisibleMediaSrcs } from "../media.js?v=mixed-media-export-20261212";
 import {
   normalizeHandle,
   toDisplayText,
-} from "../utils.js?v=studio-redesign-20261212";
-import { createTweetActionItem } from "./action-item.js?v=studio-redesign-20261212";
-import { populateTweetMedia } from "./media.js?v=studio-redesign-20261212";
-import { resolveSourceMeta } from "./source-meta.js?v=studio-redesign-20261212";
-import { renderTextWithLinks } from "./text.js?v=studio-redesign-20261212";
-import { tweetActionIconPaths } from "./tweet-action-icons.js?v=studio-redesign-20261212";
+} from "../utils.js?v=mixed-media-export-20261212";
+import { createTweetActionItem } from "./action-item.js?v=mixed-media-export-20261212";
+import { populateTweetMedia } from "./media.js?v=mixed-media-export-20261212";
+import { resolveSourceMeta } from "./source-meta.js?v=mixed-media-export-20261212";
+import { renderTextWithLinks } from "./text.js?v=mixed-media-export-20261212";
+import { tweetActionIconPaths } from "./tweet-action-icons.js?v=mixed-media-export-20261212";
 
 export function createTweetCard(item) {
   const authorName = String(item.authorName || "").trim();
